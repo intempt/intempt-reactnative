@@ -3,8 +3,8 @@
 ## Unreleased
 
 **BREAKING.** Pins intempt-swift (CocoaPods `Intempt`) 0.7.0 and intempt-android 8.0.0, both
-semver-major. Neither is published yet: `npm run check:native-pins` is red until they are, and no
-release may be tagged before it is green.
+semver-major. Both are published (intempt-android 8.0.0 on Maven Central, `Intempt` 0.7.0 on
+CocoaPods trunk, 2026-11-30). `npm run check:native-pins` must be green before a release is tagged.
 
 ### Changed
 
