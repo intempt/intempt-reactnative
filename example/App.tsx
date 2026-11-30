@@ -154,6 +154,26 @@ export default function App(): React.JSX.Element {
             .numberVariation('free_shipping_threshold', { userId: 'user-123' }, 50)
             .then((n: number) => `free_shipping_threshold = ${n}`)],
 
+        ['variationDetail', () => sdk
+            .variationDetail('new_checkout', { userId: 'user-123' }, false, { disableExposure: true })
+            .then((d) => `new_checkout = ${String(d.value)} (${d.reason}${d.errorCode ? ` ${d.errorCode}` : ''})`)],
+
+        ['jsonVariation', () => sdk
+            .jsonVariation<{ theme?: string }>('new_checkout', { userId: 'user-123' }, {})
+            .then((v) => `new_checkout json = ${JSON.stringify(v)}`)],
+
+        ['choose', () => sdk
+            .choose({ userId: 'user-123' }, { names: ['hero_banner'], disableExposure: true })
+            .then((c) => `${c.length} choice(s)`)],
+
+        ['onFlagError', async () => {
+          const seen: string[] = [];
+          sdk.onFlagError = (e) => seen.push(`${e.kind}:${e.key ?? 'all'}`);
+          await sdk.boolVariation('new_checkout', { userId: 'user-123' }, false);
+          sdk.onFlagError = null;
+          return `${seen.length} error(s)`;
+        }],
+
         ['allFlags', () => sdk
             .allFlags({ userId: 'user-123' })
             .then((f: Record<string, unknown>) => `${Object.keys(f).length} key(s)`)],

@@ -95,14 +95,34 @@ export interface Spec extends TurboModule {
   // Flags — a mobile SDK runs on a device and is still an `api`-channel consumer,
   // because there is no visual editor for a native surface: the value is authored
   // as a payload and the integrator writes the branch.
-  /** Resolves to `{value}`. Never rejects for a service failure. */
-  variation(
+  /**
+   * Resolves to the native FlagDetail: `{value, reason, errorCode?, error?, variationId?,
+   * valueType?, rule?, variant?}`. `defaultValue` is `{value}` so a null default can cross. Never
+   * rejects for a service failure or a bad key (S11).
+   */
+  variationDetail(
     instanceName: string,
     key: string,
     context: Object,
-    defaultValue: Object
+    defaultValue: Object,
+    disableExposure: boolean
   ): Promise<Object>;
+  /** `options` is `{names?, groups?, disableExposure}`. Resolves to Choice objects. */
+  choose(instanceName: string, context: Object, options: Object): Promise<Object[]>;
+  /**
+   * Resolves to `{token?, values}`: the native `snapshot()`, which records no exposure, and a
+   * token for the map that served it, present when it has a key to expose. `exposeFlag` reports a
+   * JS read of a key through that map; the map is released once every key was exposed, or on
+   * reset/logOut of its instance.
+   */
   allFlags(instanceName: string, context: Object): Promise<Object>;
+  exposeFlag(token: string, key: string): Promise<void>;
+  /** Turns the native `onFlagError` on or off; errors arrive as `IntemptFlagError` events. */
+  setFlagErrorListener(instanceName: string, enabled: boolean): Promise<void>;
+  // NativeEventEmitter's contract: iOS counts listeners (RCTEventEmitter drops events with none),
+  // Android warns without these.
+  addListener(eventName: string): void;
+  removeListeners(count: number): void;
 
   // Personalization — feeds.
   products(

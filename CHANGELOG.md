@@ -1,5 +1,53 @@
 # Changelog
 
+## Unreleased
+
+**BREAKING.** Pins intempt-swift (CocoaPods `Intempt`) 0.7.0 and intempt-android 8.0.0, both
+semver-major. Both are published (intempt-android 8.0.0 on Maven Central, `Intempt` 0.7.0 on
+CocoaPods trunk, 2026-11-30). `npm run check:native-pins` must be green before a release is tagged.
+
+### Changed
+
+- **`variation` and the typed variations read feature flags only.** Both native SDKs now read
+  `/flags/evaluate` instead of `/optimization/choose-api`. A key that names an experiment or a
+  personalization returns your default; read those with `choose()` (below).
+- **`allFlags` records an exposure only for the keys you read.** The native SDKs record a flag's
+  exposure when its value is read from the allFlags map, so copying the map into JavaScript would
+  expose every served flag on every call. The bridge copies the native `snapshot()`, which records
+  nothing, and the first read of a key in the returned object asks that map to `expose` it (once
+  per object). `Object.keys` and `in` record nothing; a spread, `Object.entries` or `JSON.stringify`
+  reads, and exposes, every key. Off flags are not in the object on either platform. The native map
+  is kept until every key in the object has been read, or its instance resets or logs out; at most
+  64 are kept per platform module, the oldest evicted first (its unread keys then record no exposure).
+  A flag named `then` is never exposed by a read, since awaiting the result reads it.
+- **A flag read never throws (S11).** A blank or malformed key, a missing or non-object context,
+  or an `undefined` default no longer throws `MissingConfiguration`: the read returns the default,
+  and `variationDetail` says why (`reason: 'error'`, `errorCode: 'FLAG_NOT_FOUND'` for a bad key,
+  as the native SDKs answer). An `undefined` default is sent as `null`, which accepts any type.
+  Calling before `init()` still rejects with `not_initialized`.
+- Every flag read now crosses the bridge as the native `variationDetail`, so the native SDK owns
+  the reason, the type check against your default (`TYPE_MISMATCH`) and the exposure. Native reads
+  keep a 60 s cache while their flag stream is connected. When the answer is your default with no
+  error code (an `off` or `killed` flag), an object default comes back as an equal copy, not the
+  same reference.
+
+### Added
+
+- **`choose(context?, {names?, groups?, disableExposure?})`** resolves the served experiences and
+  personalizations as `Choice` objects (`name`, `group`, `body`, `experienceId`, `variantId`,
+  `reason`), the native SDKs' `choose()`. An empty list when the service does not answer.
+- **`variationDetail(key, context, defaultValue, {disableExposure}?)`** resolves `FlagDetail`:
+  `value`, `reason` (wire spelling: `targeted`, `not_in_rollout`, `off`, `killed`, `cached`,
+  `error`, ...), `errorCode`, `error` (`kind`, `status`), `variationId`, `valueType`, `rule`,
+  `variant`. iOS can answer `unanswered` (no reason on the wire); Android reads that case as `off`.
+- **`onFlagError`**, the native SDKs' property: set a function to receive every failed flag
+  request as `{key, kind, status?}` (`key` null for `allFlags`); `null` clears it. A hook that
+  throws is caught.
+- **`jsonVariation`**, and **`{disableExposure: true}`** on every flag read, to evaluate without
+  recording an exposure (a pre-render or prefetch read the person may never see).
+- `context` is optional on every flag read, `allFlags` and `choose`; omitted, the native SDK uses
+  the device's profileId.
+
 ## 0.5.1 — unreleased
 
 Bumps the pinned intempt-swift (CocoaPods `Intempt`) from 0.6.0 to 0.6.2. iOS only; the JS API

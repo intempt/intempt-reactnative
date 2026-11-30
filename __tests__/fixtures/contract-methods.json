@@ -47,15 +47,24 @@
     "setPushToken": "setPushToken(token) -> Bool",
     "trackPushOpen": "trackPushOpen(payload) -> Bool",
     "trackPushReceived": "trackPushReceived(payload) -> Bool",
-    "variation": "variation(key, context, defaultValue) -> { value }",
-    "allFlags": "allFlags(context) -> Map<key, value>",
-    "boolVariation": "boolVariation(key, context, defaultValue: Bool) -> Bool",
-    "stringVariation": "stringVariation(key, context, defaultValue: String) -> String",
-    "numberVariation": "numberVariation(key, context, defaultValue: Number) -> Number",
-    "waitForInitialization": "waitForInitialization(timeout) -> Void"
+    "variation": "variation(key, context?, defaultValue, {disableExposure}?) -> value",
+    "allFlags": "allFlags(context?) -> Map<key, value>; records no exposure until a key is read",
+    "boolVariation": "boolVariation(key, context?, defaultValue: Bool, {disableExposure}?) -> Bool",
+    "stringVariation": "stringVariation(key, context?, defaultValue: String, {disableExposure}?) -> String",
+    "numberVariation": "numberVariation(key, context?, defaultValue: Number, {disableExposure}?) -> Number",
+    "waitForInitialization": "waitForInitialization(timeout) -> Void",
+    "variationDetail": "variationDetail(key, context?, defaultValue, {disableExposure}?) -> {value, reason, errorCode?, error?, variationId?, valueType?, rule?, variant?}",
+    "jsonVariation": "jsonVariation(key, context?, defaultValue: JSON, {disableExposure}?) -> JSON",
+    "choose": "choose(context?, {names?, groups?, disableExposure?}) -> [Choice{name, group?, body, experienceId?, variantId?, reason?}]"
   },
   "diagnostics": {
     "getSdkVersion": "Bridged, but not a contract method. Reports the NATIVE SDK's version \u2014 intempt-swift or intempt-android \u2014 which is what someone debugging an integration needs and which no contract method exposes. Kept in its own category rather than notBridged, because it IS on the spec."
+  },
+  "bridgeInternal": {
+    "exposeFlag": "Bridged, but not a contract method: allFlags resolves the native snapshot() (no exposure) and a token for the map that served it; the first JS read of a key calls exposeFlag(token, key), which calls that map's expose(key). Reached only through allFlags; __tests__/flags.test.ts covers it.",
+    "setFlagErrorListener": "Bridged, but not a contract method: turns the native onFlagError on or off for one instance. Reached only through the JS onFlagError property; __tests__/flag-errors.test.ts covers it.",
+    "addListener": "NativeEventEmitter's own contract, not an SDK method: iOS's RCTEventEmitter counts listeners and drops events without one, and Android warns when the module lacks it. Used only by onFlagError.",
+    "removeListeners": "NativeEventEmitter's own contract, not an SDK method; the counterpart of addListener. Used only by onFlagError."
   },
   "notBridged": {
     "isOptedIn": "Pure JavaScript convenience over hasOptedOut(). Never crosses the bridge, so it has no native method and no fixture.",

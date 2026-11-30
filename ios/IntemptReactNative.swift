@@ -14,9 +14,18 @@ import Intempt
 import React
 
 @objc(IntemptReactNative)
-public class IntemptReactNative: NSObject {
+public class IntemptReactNative: RCTEventEmitter {
 
-    @objc public static func requiresMainQueueSetup() -> Bool {
+    /// src/index.ts FLAG_ERROR_EVENT; Android sends the same name.
+    static let flagErrorEvent = "IntemptFlagError"
+
+    private let flagHandles = FlagHandles()
+
+    public override func supportedEvents() -> [String]! {
+        [Self.flagErrorEvent]
+    }
+
+    @objc public override static func requiresMainQueueSetup() -> Bool {
         // Nothing here touches UIKit at construction time. AutomaticProperties
         // does resolve screen facts on the main thread, but the SDK's own
         // `initialize` warms that, not this class's init.
@@ -348,6 +357,7 @@ public class IntemptReactNative: NSObject {
         rejecter reject: @escaping RCTPromiseRejectBlock
     ) {
         withInstance(instanceName, "logOut", reject) { instance in
+            flagHandles.release(instanceName)
             instance.logOut()
             resolve(nil)
         }
@@ -360,6 +370,7 @@ public class IntemptReactNative: NSObject {
         rejecter reject: @escaping RCTPromiseRejectBlock
     ) {
         withInstance(instanceName, "reset", reject) { instance in
+            flagHandles.release(instanceName)
             instance.reset()
             resolve(nil)
         }
@@ -437,34 +448,49 @@ public class IntemptReactNative: NSObject {
 
     // MARK: - Flags
 
-    /// A native SDK runs on a device and is still an `api`-channel consumer: there is no visual
-    /// editor for a native surface, so the value is authored as a payload and the integrator
-    /// writes the branch.
-    ///
-    /// Never rejects for a service failure. The JS layer holds the caller's default and applies it
-    /// when `value` comes back absent, so a flag lookup cannot throw into a host app's render.
+    /// Every JS flag read: intempt-swift's `variationDetail`, which owns the reason, the error
+    /// code, the type check against `defaultValue` and the exposure. `defaultValue` arrives as
+    /// `{value}` so a null default can cross. Never rejects for a service failure or a bad key (S11).
     @objc
-    func variation(
+    func variationDetail(
         _ instanceName: String,
         key: String,
         context: [String: Any],
         defaultValue: [String: Any],
+        disableExposure: Bool,
         resolver resolve: @escaping RCTPromiseResolveBlock,
         rejecter reject: @escaping RCTPromiseRejectBlock
     ) {
-        withInstance(instanceName, "variation", reject) { instance in
-            let flagContext = Self.flagContext(from: context, instance: instance)
+        withInstance(instanceName, "variationDetail", reject) { instance in
+            instance.variationDetail(
+                key: key,
+                context: Self.flagContext(from: context, instance: instance),
+                defaultValue: TypeBridge.json(from: defaultValue["value"] ?? NSNull()),
+                disableExposure: disableExposure
+            ) { detail in
+                resolve(TypeBridge.dictionary(from: detail))
+            }
+        }
+    }
 
-            instance.variation(
-                key: key, context: flagContext, defaultValue: .null
-            ) { value in
-                var out: [String: Any] = [:]
-                // `.null` and "absent" are the same to the JS layer, which then applies the
-                // caller's default. Encoding null as a value would defeat that.
-                if value != .null {
-                    out["value"] = TypeBridge.any(from: value)
-                }
-                resolve(out)
+    /// `options` is `{names?, groups?, disableExposure}`. Resolves to Choice dictionaries; the
+    /// SDK answers an empty list for a service failure, so this never rejects for one.
+    @objc
+    func choose(
+        _ instanceName: String,
+        context: [String: Any],
+        options: [String: Any],
+        resolver resolve: @escaping RCTPromiseResolveBlock,
+        rejecter reject: @escaping RCTPromiseRejectBlock
+    ) {
+        withInstance(instanceName, "choose", reject) { instance in
+            instance.choose(
+                context: Self.flagContext(from: context, instance: instance),
+                names: options["names"] as? [String],
+                groups: options["groups"] as? [String],
+                disableExposure: options["disableExposure"] as? Bool ?? false
+            ) { choices in
+                resolve(choices.map(TypeBridge.dictionary(from:)))
             }
         }
     }
@@ -499,9 +525,51 @@ public class IntemptReactNative: NSObject {
         withInstance(instanceName, "allFlags", reject) { instance in
             let flagContext = Self.flagContext(from: context, instance: instance)
 
-            instance.allFlags(context: flagContext) { values in
-                resolve(values.mapValues { TypeBridge.any(from: $0) })
+            instance.allFlags(context: flagContext) { [weak self] map in
+                // snapshot() records nothing; the first JS read of a key comes back through
+                // exposeFlag and this map's expose(_:).
+                let values = map.snapshot()
+                var out: [String: Any] = ["values": values.mapValues { TypeBridge.any(from: $0) }]
+                if let token = self?.flagHandles.register(
+                    instanceName, keys: Set(values.keys), expose: { map.expose($0) })
+                {
+                    out["token"] = token
+                }
+                resolve(out)
             }
+        }
+    }
+
+    /// A JS read of `key` from the allFlags answer `token`: that map's `expose(_:)`, once.
+    @objc
+    func exposeFlag(
+        _ token: String,
+        key: String,
+        resolver resolve: @escaping RCTPromiseResolveBlock,
+        rejecter reject: @escaping RCTPromiseRejectBlock
+    ) {
+        flagHandles.expose(token, key: key)
+        resolve(nil)
+    }
+
+    /// The native onFlagError for one instance, forwarded as an `IntemptFlagError` event.
+    @objc
+    func setFlagErrorListener(
+        _ instanceName: String,
+        enabled: Bool,
+        resolver resolve: @escaping RCTPromiseResolveBlock,
+        rejecter reject: @escaping RCTPromiseRejectBlock
+    ) {
+        withInstance(instanceName, "setFlagErrorListener", reject) { instance in
+            instance.onFlagError =
+                enabled
+                ? { [weak self] error in
+                    self?.sendEvent(
+                        withName: Self.flagErrorEvent,
+                        body: TypeBridge.dictionary(from: error, instanceName: instanceName))
+                }
+                : nil
+            resolve(nil)
         }
     }
 

@@ -18,6 +18,7 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
+import com.facebook.react.modules.core.DeviceEventManagerModule
 import com.intempt.core.Intempt
 import com.intempt.core.IntemptInstance
 import com.intempt.core.types.AutocaptureOptions
@@ -60,7 +61,10 @@ class IntemptReactNativeModule(
      */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    private val flagHandles = FlagHandles()
+
     override fun invalidate() {
+        flagHandles.clear()
         scope.cancel()
         super.invalidate()
     }
@@ -305,6 +309,7 @@ class IntemptReactNativeModule(
     @ReactMethod
     fun logOut(instanceName: String, promise: Promise) =
         withInstance(instanceName, "logOut", promise) {
+            flagHandles.release(instanceName)
             it.logOut()
             promise.resolve(null)
         }
@@ -312,6 +317,7 @@ class IntemptReactNativeModule(
     @ReactMethod
     fun reset(instanceName: String, promise: Promise) =
         withInstance(instanceName, "reset", promise) {
+            flagHandles.release(instanceName)
             it.reset()
             promise.resolve(null)
         }
@@ -398,52 +404,58 @@ class IntemptReactNativeModule(
     // ---------------------------------------------------------------------
 
     /**
-     * A native SDK runs on a device and is still an `api`-channel consumer: there is no visual
-     * editor for a native surface, so the value is authored as a payload and the integrator writes
-     * the branch.
+     * Every JS flag read: intempt-android's `variationDetail`, which owns the reason, the error code,
+     * the type check against `defaultValue` and the exposure. `defaultValue` arrives as `{value}` so
+     * a null default can cross.
      *
-     * intempt-android's flag methods are `suspend`, so they are launched on [scope] rather than
-     * blocking the bridge thread. This module had no coroutine machinery before; the alternative
-     * was runBlocking, which parks a React Native worker for the length of a network round trip.
-     *
-     * Never rejects for a service failure. The JS layer holds the caller's default and applies it
-     * when `value` comes back absent, so a flag lookup cannot throw into a host app's render.
+     * The SDK's flag methods are `suspend`, so they run on [scope] rather than blocking the bridge
+     * thread. Never rejects for a service failure or a bad key (S11): the SDK answers the default
+     * with a reason, and an unexpected throw is logged and answered as GENERAL, as the SDK would.
      */
     @ReactMethod
-    fun variation(
+    fun variationDetail(
         instanceName: String,
         key: String,
         context: ReadableMap,
         defaultValue: ReadableMap,
+        disableExposure: Boolean,
         promise: Promise,
-    ) = withInstance(instanceName, "variation", promise) { instance ->
+    ) = withInstance(instanceName, "variationDetail", promise) { instance ->
+        val fallback = defaultValue.toHashMap()["value"]
         scope.launch {
-            try {
-                val value =
-                    instance.variation(
-                        key,
-                        ReadableMapConverter.toFlagContext(context),
-                        null,
+            val fields =
+                try {
+                    flagDetailFields(
+                        instance.variationDetail(key, ReadableMapConverter.toFlagContext(context), fallback, disableExposure),
                     )
-                promise.resolve(
-                    Arguments.createMap().apply {
-                        // Absent and null are the same to the JS layer, which then applies the
-                        // caller's default. Encoding null as a value would defeat that.
-                        value?.let { putValue(this, "value", it) }
-                    },
-                )
-            } catch (e: Exception) {
-                // A service problem is ABSORBED, never rejected. CONVENTIONS.md, the doc comment
-                // above and src/NativeIntempt.ts all promise the caller's default on a failure,
-                // and the iOS path has no rejecting branch at all. Rejecting here propagated a
-                // 5xx out of variation() into the host app's render, which is the opposite of
-                // what a kill switch is for. Resolving an empty map leaves `value` absent, and
-                // absent is exactly what makes the JS layer apply the caller's default.
-                //
-                // Absorbed is not silent: the failure is logged so it stays diagnosable.
-                Log.w(NAME, "variation(" + key + ") failed; resolving to the caller's default", e)
-                promise.resolve(Arguments.createMap())
-            }
+                } catch (e: Exception) {
+                    Log.w(NAME, "variationDetail(" + key + ") failed; resolving to the caller's default", e)
+                    mapOf("value" to fallback, "reason" to "error", "errorCode" to "GENERAL")
+                }
+            promise.resolve(writableMap(fields))
+        }
+    }
+
+    /** `options` is `{names?, groups?, disableExposure}`. Never rejects for a service failure. */
+    @ReactMethod
+    fun choose(
+        instanceName: String,
+        context: ReadableMap,
+        options: ReadableMap,
+        promise: Promise,
+    ) = withInstance(instanceName, "choose", promise) { instance ->
+        val names = ReadableMapConverter.toStringList(if (options.hasKey("names")) options.getArray("names") else null)
+        val groups = ReadableMapConverter.toStringList(if (options.hasKey("groups")) options.getArray("groups") else null)
+        val disableExposure = options.hasKey("disableExposure") && options.getBoolean("disableExposure")
+        scope.launch {
+            val choices =
+                try {
+                    instance.choose(names, groups, ReadableMapConverter.toFlagContext(context), disableExposure)
+                } catch (e: Exception) {
+                    Log.w(NAME, "choose failed; resolving to no choices", e)
+                    emptyList()
+                }
+            promise.resolve(writableArray(choices.map(::choiceFields)))
         }
     }
 
@@ -455,12 +467,15 @@ class IntemptReactNativeModule(
     ) = withInstance(instanceName, "allFlags", promise) { instance ->
         scope.launch {
             try {
-                val values = instance.allFlags(ReadableMapConverter.toFlagContext(context))
+                val map = instance.allFlags(ReadableMapConverter.toFlagContext(context))
+                // snapshot() records nothing. Off flags (null) are left out, as intempt-swift's
+                // snapshot leaves them out, so both platforms answer the same keys.
+                val values = map.snapshot().filterValues { it != null }
+                val token = flagHandles.register(instanceName, values.keys, map::expose)
                 promise.resolve(
                     Arguments.createMap().apply {
-                        values.forEach { (name, value) ->
-                            if (value == null) putNull(name) else putValue(this, name, value)
-                        }
+                        token?.let { putString("token", it) }
+                        putMap("values", writableMap(values))
                     },
                 )
             } catch (e: Exception) {
@@ -471,6 +486,45 @@ class IntemptReactNativeModule(
             }
         }
     }
+
+    /** A JS read of [key] from the allFlags answer [token]: that map's expose(key), once. */
+    @ReactMethod
+    fun exposeFlag(
+        token: String,
+        key: String,
+        promise: Promise,
+    ) {
+        flagHandles.expose(token, key)
+        promise.resolve(null)
+    }
+
+    /** The native onFlagError for one instance, forwarded as an `IntemptFlagError` event. */
+    @ReactMethod
+    fun setFlagErrorListener(
+        instanceName: String,
+        enabled: Boolean,
+        promise: Promise,
+    ) = withInstance(instanceName, "setFlagErrorListener", promise) { instance ->
+        instance.onFlagError =
+            if (enabled) {
+                { error ->
+                    reactApplicationContext
+                        .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+                        .emit(FLAG_ERROR_EVENT, writableMap(flagErrorFields(instanceName, error)))
+                }
+            } else {
+                null
+            }
+        promise.resolve(null)
+    }
+
+    // NativeEventEmitter calls these and warns when they are missing. Android emits regardless of
+    // listener count, so there is nothing to track.
+    @ReactMethod
+    fun addListener(eventName: String) = Unit
+
+    @ReactMethod
+    fun removeListeners(count: Double) = Unit
 
     /**
      * A flag payload is arbitrary JSON, so it crosses with its type preserved.
@@ -673,6 +727,9 @@ class IntemptReactNativeModule(
 
     companion object {
         const val NAME = "IntemptReactNative"
+
+        /** src/index.ts FLAG_ERROR_EVENT; iOS sends the same name. */
+        private const val FLAG_ERROR_EVENT = "IntemptFlagError"
 
         /** Long enough for a slow network round trip, short enough to surface a stuck queue. */
         private const val FLUSH_TIMEOUT_MS = 30_000L

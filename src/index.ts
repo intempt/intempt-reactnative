@@ -10,6 +10,8 @@
  * identity all live natively.
  */
 
+import { NativeEventEmitter } from 'react-native';
+import type { EmitterSubscription } from 'react-native';
 import NativeIntemptOrNull from './NativeIntempt';
 import type { Spec } from './NativeIntempt';
 import { IntemptError, IntemptErrorCode, fromNativeRejection } from './errors';
@@ -20,7 +22,15 @@ import {
 import type {
   AutocaptureOptions,
   AutomaticEventOptions,
+  Choice,
+  ChooseOptions,
   FlagContext,
+  FlagDetail,
+  FlagError,
+  FlagErrorCode,
+  FlagReadOptions,
+  FlagReason,
+  FlagRequestError,
   IntemptConfig,
   IntemptProperties,
   IntemptValue,
@@ -38,7 +48,15 @@ export {
 export type {
   AutocaptureOptions,
   AutomaticEventOptions,
+  Choice,
+  ChooseOptions,
   FlagContext,
+  FlagDetail,
+  FlagError,
+  FlagErrorCode,
+  FlagReadOptions,
+  FlagReason,
+  FlagRequestError,
   IntemptConfig,
   IntemptProperties,
   IntemptValue,
@@ -134,39 +152,68 @@ function requireNonBlank(value: string, field: string): void {
   }
 }
 
-/**
- * A flag key the serving endpoint can actually match.
- *
- * `CONVENTIONS.md`: a validation mistake throws, a service problem does not. This is the
- * validation half, and without it the promise was not kept — `variation()` passed anything
- * straight to the bridge.
- *
- * The character class is the server's own: `ExperienceApiChooseRequest.names` is
- * `Set<@Pattern(regexp = "^[a-zA-Z0-9_-]*$") String>`. Two ways that quantifier lets a caller
- * error reach production silently, both closed here:
- *
- *  - `*` ACCEPTS THE EMPTY STRING, so a blank key is a valid request that matches no experience.
- *  - A key with a dot or a space is a 400, which the SDK absorbs like any other service failure —
- *    so a typo returns the caller's default and looks exactly like a flag that is off.
- *
- * Both are programming errors the caller can fix, so they fail loudly at the call site.
- */
-function requireFlagKey(key: string, method: string): void {
-  if (typeof key !== 'string' || key.length === 0) {
-    throw new IntemptError(
-      IntemptErrorCode.MissingConfiguration,
-      'key must be a non-empty string',
-      { method }
-    );
-  }
-  if (!/^[a-zA-Z0-9_-]+$/.test(key)) {
-    throw new IntemptError(
-      IntemptErrorCode.MissingConfiguration,
-      `key must match /^[a-zA-Z0-9_-]+$/ — received ${JSON.stringify(key)}`,
-      { method }
-    );
-  }
+/** A non-object context sends none; the native SDK then fills in the device's profileId. */
+function flagContext(context: unknown): object {
+  return typeof context === 'object' && context !== null ? context : {};
 }
+
+interface NativeFlagMap {
+  token?: unknown;
+  values?: unknown;
+}
+
+/**
+ * The allFlags answer: the native `snapshot()` values, which recorded no exposure, behind a Proxy
+ * that exposes a key through the map that served it on its first read.
+ *
+ * Both native SDKs record an exposure when a value is read from their allFlags map; the bridge
+ * cannot hand JS that map, so it copies the values and the read is reported back per key.
+ * Anything malformed is an empty answer: a flag read never throws into a render.
+ */
+function exposingFlags(served: unknown): Record<string, unknown> {
+  const { token, values } = (served ?? {}) as NativeFlagMap;
+  const flags: Record<string, unknown> = {};
+  if (typeof values === 'object' && values !== null) {
+    for (const [key, value] of Object.entries(values)) {
+      // defineProperty, not assignment: a served `__proto__` key must be an own property.
+      Object.defineProperty(flags, key, { value, writable: true, enumerable: true, configurable: true });
+    }
+  }
+  const settled = new Set<PropertyKey>();
+  return new Proxy(flags, {
+    get(target, property, receiver) {
+      if (
+        // Stryker disable next-line ConditionalExpression: equivalent, a symbol is never an own key here so hasOwnProperty rejects it too; the typeof narrows for tsc
+        typeof property === 'string' &&
+        typeof token === 'string' &&
+        // Awaiting the result reads `then`; a served flag of that name must not expose by it.
+        property !== 'then' &&
+        Object.prototype.hasOwnProperty.call(target, property) &&
+        !settled.has(property)
+      ) {
+        settled.add(property);
+        // Fire-and-forget, as the native expose is: a lost exposure costs one data point, never
+        // the value or a wait.
+        NativeIntempt.exposeFlag(token, property).catch(() => undefined);
+      }
+      return Reflect.get(target, property, receiver) as unknown;
+    },
+    set(target, property, value, receiver) {
+      // A value the caller wrote is theirs: reading it back is not an exposure of the served one.
+      settled.add(property);
+      return Reflect.set(target, property, value, receiver);
+    },
+  });
+}
+
+const FLAG_ERROR_EVENT = 'IntemptFlagError';
+
+interface NativeFlagErrorEvent extends FlagError {
+  instanceName: string;
+}
+
+// Created on first use and only where the native module exists: NativeEventEmitter needs it.
+let flagErrorEmitter: NativeEventEmitter | undefined;
 
 /**
  * One configured Intempt instance.
@@ -424,59 +471,144 @@ export class IntemptInstance {
   // MARK: - Flags
 
   /**
-   * The value assigned for `key`, or `defaultValue` when the service did not answer.
+   * The flag's value for `key`, or `defaultValue` when it was not served or the read failed.
+   * Flags only: an experiment or personalization is read with `choose`.
    *
-   * Ask for a KEY, never a mode. Whether the key names an experiment, a personalization or a flag
-   * is the platform's business: its serving query filters on channel and status and never on mode.
+   * One native read (`/flags/evaluate`, which records the exposure; a 60 s cache while the flag
+   * stream is connected). Never throws for a bad key, context or service failure (S11):
+   * `variationDetail` says why the default came back.
    */
-  async variation<T>(key: string, context: FlagContext, defaultValue: T): Promise<T> {
-    requireFlagKey(key, 'variation');
-    if (defaultValue === undefined) {
-      // A default of `undefined` is indistinguishable from omitting one: the absent-value branch
-      // below returns it either way, so the caller cannot tell a served value from a failure.
-      // CONVENTIONS.md calls the default REQUIRED; this is where that is true.
-      throw new IntemptError(
-        IntemptErrorCode.MissingConfiguration,
-        'defaultValue is required — it is what a caller receives when the service does not answer',
-        { method: 'variation' }
-      );
-    }
+  async variation<T>(
+    key: string,
+    context: FlagContext | undefined,
+    defaultValue: T,
+    options?: FlagReadOptions
+  ): Promise<T> {
+    return (await this.variationDetail(key, context, defaultValue, options)).value;
+  }
 
-    const raw = (await this.call('variation', () =>
-      NativeIntempt.variation(
+  /**
+   * `variation` plus why: the native SDK's reason, error code and served variation. A served value
+   * whose type does not match `defaultValue` answers the default with `TYPE_MISMATCH`; a null or
+   * undefined default accepts any type.
+   */
+  async variationDetail<T>(
+    key: string,
+    context: FlagContext | undefined,
+    defaultValue: T,
+    options?: FlagReadOptions
+  ): Promise<FlagDetail<T>> {
+    if (typeof key !== 'string') {
+      // Native answers an invalid key this way too; a non-string cannot cross the bridge to it.
+      return { value: defaultValue, reason: 'error', errorCode: 'FLAG_NOT_FOUND' };
+    }
+    const answer = (await this.call('variationDetail', () =>
+      NativeIntempt.variationDetail(
         this.instanceName,
         key,
-        context as object,
-        // The default is sent for shape only; the native side never reads it. This layer holds
-        // the real one and applies it below, so a service failure cannot reject into a render.
-        {}
+        flagContext(context),
+        { value: defaultValue ?? null },
+        options?.disableExposure === true
       )
-    )) as { value?: T };
-
-    return raw?.value === undefined ? defaultValue : raw.value;
+    )) as Partial<FlagDetail<T>> | null;
+    if (answer == null || typeof answer.reason !== 'string') {
+      return { value: defaultValue, reason: 'error', errorCode: 'GENERAL' };
+    }
+    // The default crossed the bridge as a copy: hand back the caller's own value, not the copy.
+    const value = answer.errorCode === undefined && answer.value !== undefined ? answer.value : defaultValue;
+    return { ...answer, value } as FlagDetail<T>;
   }
 
-  /** Every key assigned to this person, in one call. */
-  async allFlags(context: FlagContext): Promise<Record<string, unknown>> {
-    return (await this.call('allFlags', () =>
-      NativeIntempt.allFlags(this.instanceName, context as object)
-    )) as Record<string, unknown>;
+  /**
+   * The experiences and personalizations served to this person (`/optimization/choose-api`),
+   * filtered by `names` and `groups`. Records each one's exposure unless `disableExposure`.
+   * Never rejects for a service failure: the native SDKs answer an empty list.
+   */
+  async choose(context?: FlagContext, options?: ChooseOptions): Promise<Choice[]> {
+    const request: Record<string, unknown> = { disableExposure: options?.disableExposure === true };
+    if (options?.names !== undefined) request.names = options.names;
+    if (options?.groups !== undefined) request.groups = options.groups;
+    const choices = await this.call('choose', () =>
+      NativeIntempt.choose(this.instanceName, flagContext(context), request)
+    );
+    return Array.isArray(choices) ? (choices as Choice[]) : [];
   }
 
-  async boolVariation(key: string, context: FlagContext, defaultValue: boolean): Promise<boolean> {
-    const value = await this.variation<unknown>(key, context, defaultValue);
-    // A served value of the wrong type is a misconfiguration, not something to coerce:
-    // Boolean('false') is true, and a silent coercion is indistinguishable from a real answer.
+  private flagErrorHandler: ((error: FlagError) => void) | null = null;
+  private flagErrorSubscription: EmitterSubscription | undefined;
+
+  /**
+   * Called for every failed flag request (`variation`, the typed reads, `variationDetail`,
+   * `allFlags`) with the native FlagError; the read still answers the caller's default. A hook
+   * that throws is caught. `null` clears it. Same property as the native SDKs' `onFlagError`.
+   */
+  get onFlagError(): ((error: FlagError) => void) | null {
+    return this.flagErrorHandler;
+  }
+
+  set onFlagError(handler: ((error: FlagError) => void) | null) {
+    this.flagErrorSubscription?.remove();
+    this.flagErrorSubscription = undefined;
+    this.flagErrorHandler = handler;
+    if (handler !== null && NativeIntemptOrNull != null) {
+      flagErrorEmitter ??= new NativeEventEmitter(NativeIntemptOrNull);
+      this.flagErrorSubscription = flagErrorEmitter.addListener(FLAG_ERROR_EVENT, (event: NativeFlagErrorEvent) => {
+        if (event.instanceName !== this.instanceName) return;
+        const error: FlagError = { key: event.key, kind: event.kind };
+        if (event.status !== undefined) error.status = event.status;
+        try {
+          handler(error);
+        } catch {
+          // The native SDKs catch a throwing hook too: an app bug in it must not break flag reads.
+        }
+      });
+    }
+    NativeIntempt.setFlagErrorListener(this.instanceName, handler !== null).catch(() => undefined);
+  }
+
+  /**
+   * Every flag served to this person, in one call that records no exposure.
+   *
+   * Reading a key's value records that flag's exposure, once per returned object (intempt-node's
+   * allFlags, F32). `Object.keys` and `in` record nothing; a spread, `Object.entries` or
+   * `JSON.stringify` reads, and so exposes, every key.
+   */
+  async allFlags(context?: FlagContext): Promise<Record<string, unknown>> {
+    const served = await this.call('allFlags', () =>
+      NativeIntempt.allFlags(this.instanceName, flagContext(context))
+    );
+    return exposingFlags(served);
+  }
+
+  /** A boolean flag. A served value of another type answers `defaultValue` (TYPE_MISMATCH). */
+  async boolVariation(
+    key: string,
+    context: FlagContext | undefined,
+    defaultValue: boolean,
+    options?: FlagReadOptions
+  ): Promise<boolean> {
+    const value = await this.variation<unknown>(key, context, defaultValue, options);
+    // The native SDK already checks the type; this keeps a wrong answer from ever being coerced.
     return typeof value === 'boolean' ? value : defaultValue;
   }
 
-  async stringVariation(key: string, context: FlagContext, defaultValue: string): Promise<string> {
-    const value = await this.variation<unknown>(key, context, defaultValue);
+  async stringVariation(
+    key: string,
+    context: FlagContext | undefined,
+    defaultValue: string,
+    options?: FlagReadOptions
+  ): Promise<string> {
+    const value = await this.variation<unknown>(key, context, defaultValue, options);
     return typeof value === 'string' ? value : defaultValue;
   }
 
-  async numberVariation(key: string, context: FlagContext, defaultValue: number): Promise<number> {
-    const value = await this.variation<unknown>(key, context, defaultValue);
+  async numberVariation(
+    key: string,
+    context: FlagContext | undefined,
+    defaultValue: number,
+    options?: FlagReadOptions
+  ): Promise<number> {
+    const value = await this.variation<unknown>(key, context, defaultValue, options);
     // EQUIVALENT MUTANT on the typeof operand. Number.isFinite does not coerce — unlike the
     // global isFinite — so it returns true only for values already of type number, and the
     // operand cannot change the outcome. It is not removable: Number.isFinite carries no type
@@ -485,12 +617,22 @@ export class IntemptInstance {
     return typeof value === 'number' && Number.isFinite(value) ? value : defaultValue;
   }
 
+  /** A JSON flag: any served JSON value; the default only when nothing usable was served. */
+  jsonVariation<T = unknown>(
+    key: string,
+    context: FlagContext | undefined,
+    defaultValue: T,
+    options?: FlagReadOptions
+  ): Promise<T> {
+    return this.variation(key, context, defaultValue, options);
+  }
+
   /**
    * Resolves immediately.
    *
    * Present so the cross-SDK surface is the same everywhere, and so a caller porting from an SDK
-   * that polls a local flag store does not have to remove the call. Evaluation is remote on both
-   * native platforms: each `variation` is a request, so there is no local state to wait for.
+   * that polls a local flag store does not have to remove the call. Neither native SDK loads a flag
+   * store before it can answer: a read asks the server, or a cache that read filled.
    */
   waitForInitialization(timeoutMs?: number): Promise<void> {
     // Not `async`: there is nothing to await, and marking it so only to satisfy a shape trips
