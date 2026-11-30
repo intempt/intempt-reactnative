@@ -198,15 +198,17 @@ const choices = await intempt.choose({ userId: 'user-123' }, { names: ['hero_ban
 **`allFlags` records an exposure only for the keys you read.** The prefetch itself records
 nothing; reading `all.new_checkout` records that flag's exposure once for that object.
 `Object.keys(all)` and `'new_checkout' in all` record nothing, but a spread, `Object.entries`
-or `JSON.stringify(all)` reads, and so exposes, every flag in it.
+or `JSON.stringify(all)` reads, and so exposes, every flag in it. A flag literally named `then` is never exposed by a read, because awaiting
+the result reads `then`.
 
 **Failed flag requests are reported, not thrown.** Set `intempt.onFlagError = (error) => ...` to
 receive each one as `{ key, kind, status? }` (`kind`: `auth`, `bad_request`, `server`, `timeout`,
 `network`, `parse`; `key` is null for `allFlags`). The read itself still returns your default.
 Set it to `null` to stop.
 
-**`defaultValue` is required, and it is a real decision.** It is what renders when Intempt
-cannot be reached — a 5xx, a timeout, an unknown key. Choose the behaviour you already have.
+**`defaultValue` is part of every read, and it is a real decision.** It is what renders when
+Intempt cannot be reached — a 5xx, a timeout, an unknown key. An `undefined` default does not
+throw: it is sent as `null`, which accepts any type. Choose the behaviour you already have.
 A flag lookup never throws for a service failure on either platform.
 
 **A wrong-typed value falls back; it is never coerced.** A flag configured as a string and

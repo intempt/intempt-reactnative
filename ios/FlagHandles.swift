@@ -5,9 +5,11 @@ import Foundation
 /// map knows the served variation). PLAN §7 item 5, option A. Same rules as
 /// android/.../FlagHandles.kt.
 ///
-/// No cap and no eviction, so a read is never silently lost: a map is released once every key JS
-/// was given has been exposed, or by `release` when its instance resets or logs out. Held per
-/// module instance, so a bridge reload drops them with the module.
+/// A map is released once every key JS was given has been exposed, or by `release` when its
+/// instance resets or logs out. Held per module instance, so a bridge reload drops them with the
+/// module. Capped at `maxHandles`, oldest evicted first: an app reading only some keys of many
+/// allFlags calls would otherwise grow the table without bound, and an evicted map's key read is
+/// dropped (one lost exposure).
 final class FlagHandles {
     private struct Handle {
         let instanceName: String
@@ -15,7 +17,10 @@ final class FlagHandles {
         let expose: (String) -> Void
     }
 
+    static let maxHandles = 64
+
     private let lock = NSLock()
+    private var order: [String] = []
     private var handles: [String: Handle] = [:]
     private var issued = 0
 
@@ -35,6 +40,8 @@ final class FlagHandles {
         issued += 1
         let token = String(issued)
         handles[token] = Handle(instanceName: instanceName, pending: keys, expose: expose)
+        order.append(token)
+        while order.count > FlagHandles.maxHandles { handles[order.removeFirst()] = nil }
         return token
     }
 
@@ -45,6 +52,7 @@ final class FlagHandles {
             return
         }
         handles[token] = handle.pending.isEmpty ? nil : handle
+        if handle.pending.isEmpty { order.removeAll { $0 == token } }
         lock.unlock()
         handle.expose(key)
     }
@@ -53,5 +61,6 @@ final class FlagHandles {
         lock.lock()
         defer { lock.unlock() }
         handles = handles.filter { $0.value.instanceName != instanceName }
+        order.removeAll { handles[$0] == nil }
     }
 }

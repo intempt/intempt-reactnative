@@ -186,6 +186,8 @@ function exposingFlags(served: unknown): Record<string, unknown> {
         // Stryker disable next-line ConditionalExpression: equivalent, a symbol is never an own key here so hasOwnProperty rejects it too; the typeof narrows for tsc
         typeof property === 'string' &&
         typeof token === 'string' &&
+        // Awaiting the result reads `then`; a served flag of that name must not expose by it.
+        property !== 'then' &&
         Object.prototype.hasOwnProperty.call(target, property) &&
         !settled.has(property)
       ) {

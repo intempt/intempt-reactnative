@@ -94,6 +94,17 @@ describe('allFlags', () => {
     expect(exposed()).toEqual([]);
   });
 
+  it('a served flag named then is not exposed by awaiting the result', async () => {
+    // Promise resolution reads `then` off the resolved value, so reading it must not expose.
+    serve({ then: 'x', banner: 'blue' });
+    const flags = await (await sdk()).allFlags({});
+    expect(exposed()).toEqual([]);
+    expect(flags.then).toBe('x');
+    expect(exposed()).toEqual([]);
+    expect(flags.banner).toBe('blue');
+    expect(exposed()).toEqual([['map-1', 'banner']]);
+  });
+
   it('is a plain record the caller may change, without exposing what it wrote', async () => {
     serve();
     const flags = await (await sdk()).allFlags({});

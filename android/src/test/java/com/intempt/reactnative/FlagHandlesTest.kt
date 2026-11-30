@@ -5,8 +5,9 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 // The allFlags maps the bridge keeps so a JS read can expose its key through the map that served
-// it (PLAN §7 item 5, option A). No cap: a map is released once every key JS was given has been
-// exposed, or when its instance resets, logs out or the module goes away.
+// it (PLAN §7 item 5, option A). A map is released once every key JS was given has been exposed,
+// when its instance resets, logs out or the module goes away, or as the oldest once more than
+// FlagHandles.MAX_HANDLES are held.
 class FlagHandlesTest {
     private val exposed = mutableListOf<String>()
 
@@ -72,5 +73,23 @@ class FlagHandlesTest {
         handles.expose(second, "a")
         handles.expose(first, "a")
         assertEquals(listOf("2", "1"), exposed)
+    }
+
+    @Test
+    fun theTableNeverHoldsMoreThanTheCap() {
+        val handles = FlagHandles()
+        repeat(FlagHandles.MAX_HANDLES + 25) { handles.register("default", setOf("a")) { exposed += "x" } }
+        assertEquals(FlagHandles.MAX_HANDLES, handles.size)
+    }
+
+    @Test
+    fun theOldestMapIsEvictedFirstAndTheNewestStillExposes() {
+        val handles = FlagHandles()
+        val oldest = handles.register("default", setOf("a")) { exposed += "oldest" }!!
+        repeat(FlagHandles.MAX_HANDLES - 1) { handles.register("default", setOf("a")) { } }
+        val newest = handles.register("default", setOf("a")) { exposed += "newest" }!!
+        handles.expose(oldest, "a")
+        handles.expose(newest, "a")
+        assertEquals(listOf("newest"), exposed)
     }
 }

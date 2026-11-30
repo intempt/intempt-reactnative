@@ -54,4 +54,24 @@ final class FlagHandlesTests: XCTestCase {
         handles.expose(other, key: "a")
         XCTAssertEqual(exposed, ["other:a"])
     }
+
+    func testTheTableNeverHoldsMoreThanTheCap() {
+        let handles = FlagHandles()
+        for _ in 0..<(FlagHandles.maxHandles + 25) {
+            _ = handles.register("default", keys: ["a"]) { _ in }
+        }
+        XCTAssertEqual(handles.count, FlagHandles.maxHandles)
+    }
+
+    func testTheOldestMapIsEvictedFirstAndTheNewestStillExposes() {
+        let handles = FlagHandles()
+        let oldest = handles.register("default", keys: ["a"]) { _ in self.exposed.append("oldest") }!
+        for _ in 0..<(FlagHandles.maxHandles - 1) {
+            _ = handles.register("default", keys: ["a"]) { _ in }
+        }
+        let newest = handles.register("default", keys: ["a"]) { _ in self.exposed.append("newest") }!
+        handles.expose(oldest, key: "a")
+        handles.expose(newest, key: "a")
+        XCTAssertEqual(exposed, ["newest"])
+    }
 }

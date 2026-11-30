@@ -17,7 +17,9 @@ release may be tagged before it is green.
   nothing, and the first read of a key in the returned object asks that map to `expose` it (once
   per object). `Object.keys` and `in` record nothing; a spread, `Object.entries` or `JSON.stringify`
   reads, and exposes, every key. Off flags are not in the object on either platform. The native map
-  is kept until every key in the object has been read, or its instance resets or logs out.
+  is kept until every key in the object has been read, or its instance resets or logs out; at most
+  64 are kept per platform module, the oldest evicted first (its unread keys then record no exposure).
+  A flag named `then` is never exposed by a read, since awaiting the result reads it.
 - **A flag read never throws (S11).** A blank or malformed key, a missing or non-object context,
   or an `undefined` default no longer throws `MissingConfiguration`: the read returns the default,
   and `variationDetail` says why (`reason: 'error'`, `errorCode: 'FLAG_NOT_FOUND'` for a bad key,

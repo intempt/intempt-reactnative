@@ -5,15 +5,17 @@ package com.intempt.reactnative
  * the map that served it (intempt-android FlagMap.expose: once per map, and only that map knows the
  * served variation). PLAN §7 item 5, option A.
  *
- * No cap and no eviction, so a read is never silently lost: a map is released once every key JS
- * was given has been exposed, or by [release] when its instance resets, logs out or the module is
- * invalidated. An app that calls allFlags repeatedly and reads only some keys keeps those maps
- * until then; each is a few served values.
+ * A map is released once every key JS was given has been exposed, or by [release] when its instance
+ * resets, logs out or the module is invalidated. An app that calls allFlags repeatedly and reads
+ * only some keys would otherwise hold every map until then, so the table is capped at
+ * [MAX_HANDLES] and the oldest map is evicted first: a read of an evicted map's key is dropped
+ * (one lost exposure), which beats growing without bound. Rejected: evicting by age, which needs
+ * a clock for the same outcome.
  */
 internal class FlagHandles {
     private class Handle(val instanceName: String, val pending: MutableSet<String>, val expose: (String) -> Unit)
 
-    private val handles = HashMap<String, Handle>()
+    private val handles = LinkedHashMap<String, Handle>()
     private var issued = 0L
 
     val size: Int
@@ -30,6 +32,7 @@ internal class FlagHandles {
         issued += 1
         val token = issued.toString()
         handles[token] = Handle(instanceName, keys.toMutableSet(), expose)
+        while (handles.size > MAX_HANDLES) handles.remove(handles.keys.first())
         return token
     }
 
@@ -54,4 +57,8 @@ internal class FlagHandles {
 
     @Synchronized
     fun clear() = handles.clear()
+
+    companion object {
+        const val MAX_HANDLES = 64
+    }
 }
