@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 — 2026-11-30
 
 **BREAKING.** Pins intempt-swift (CocoaPods `Intempt`) 0.7.0 and intempt-android 8.0.0, both
 semver-major. Both are published (intempt-android 8.0.0 on Maven Central, `Intempt` 0.7.0 on
