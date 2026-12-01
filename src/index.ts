@@ -32,6 +32,7 @@ import type {
   FlagReason,
   FlagRequestError,
   IntemptConfig,
+  IntemptTokenConfig,
   IntemptProperties,
   IntemptValue,
   OrderedProduct,
@@ -58,6 +59,7 @@ export type {
   FlagReason,
   FlagRequestError,
   IntemptConfig,
+  IntemptTokenConfig,
   IntemptProperties,
   IntemptValue,
   OrderedProduct,
@@ -754,11 +756,15 @@ const instances = new Map<string, IntemptInstance>();
  *
  * @throws IntemptError with `MissingConfiguration` if any identifier is blank.
  */
-export async function init(config: IntemptConfig): Promise<IntemptInstance> {
-  requireNonBlank(config.apiKey, 'apiKey');
-  requireNonBlank(config.orgId, 'orgId');
-  requireNonBlank(config.projectId, 'projectId');
-  requireNonBlank(config.sourceId, 'sourceId');
+export async function init(config: IntemptConfig | IntemptTokenConfig): Promise<IntemptInstance> {
+  if ('token' in config) {
+    requireNonBlank(config.token, 'token');
+  } else {
+    requireNonBlank(config.apiKey, 'apiKey');
+    requireNonBlank(config.orgId, 'orgId');
+    requireNonBlank(config.projectId, 'projectId');
+    requireNonBlank(config.sourceId, 'sourceId');
+  }
 
   const instanceName = config.instanceName ?? DEFAULT_INSTANCE;
 
@@ -782,6 +788,11 @@ export async function init(config: IntemptConfig): Promise<IntemptInstance> {
   }
 
   try {
+    // null, not `?? true`: see the note on the legacy call below.
+    const geolocation = config.useIpAddressForGeolocation ?? null;
+    if ('token' in config) {
+      await NativeIntempt.initializeWithToken(instanceName, config.token, geolocation);
+    } else {
     await NativeIntempt.initialize(
       instanceName,
       config.apiKey,
@@ -793,8 +804,9 @@ export async function init(config: IntemptConfig): Promise<IntemptInstance> {
       // "useIpAddressForGeolocation": false back on whenever JS omitted the option --
       // a privacy regression delivered by an SDK upgrade with no code change on their
       // side. android-sdk made the field nullable precisely so null defers to the file.
-      config.useIpAddressForGeolocation ?? null
+      geolocation
     );
+    }
   } catch (error) {
     throw fromNativeRejection(error, 'init');
   }

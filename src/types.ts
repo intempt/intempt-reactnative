@@ -59,6 +59,18 @@ export interface IntemptConfig {
 }
 
 /**
+ * Per-source client token. It carries org, project and source, so no other identifier is
+ * passed. Native decodes it; the signature is checked by the server only.
+ */
+export interface IntemptTokenConfig {
+  token: string;
+  /** Defaults to `"default"`. Two instances may not share a name. */
+  instanceName?: string;
+  /** Same meaning as on `IntemptConfig`. */
+  useIpAddressForGeolocation?: boolean;
+}
+
+/**
  * Consent decision. An enum rather than a string on purpose: a typo in a
  * stringly-typed consent action is a silent compliance failure.
  */
