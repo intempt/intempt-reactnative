@@ -30,6 +30,11 @@ export interface Spec extends TurboModule {
     sourceId: string,
     useIpAddressForGeolocation: boolean | null
   ): Promise<void>;
+  initializeWithToken(
+    instanceName: string,
+    token: string,
+    useIpAddressForGeolocation: boolean | null
+  ): Promise<void>;
 
   // Capture — every one resolves to whether the event was queued
   track(instanceName: string, eventTitle: string, data: Object | null): Promise<boolean>;

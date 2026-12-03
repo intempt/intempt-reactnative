@@ -161,6 +161,35 @@ class IntemptReactNativeModule(
         }
     }
 
+    @ReactMethod
+    fun initializeWithToken(
+        instanceName: String,
+        token: String,
+        useIpAddressForGeolocation: Boolean?,
+        promise: Promise,
+    ) {
+        try {
+            val credentials = IntemptCredentials.fromToken(token)
+            val problems = credentials.problems()
+            if (problems.isNotEmpty()) {
+                promise.reject("missing_configuration", problems.joinToString("; "))
+                return
+            }
+            val options = IntemptRuntimeOptions(useIpAddressForGeolocation = useIpAddressForGeolocation)
+            if (Intempt.initialize(reactContext, credentials, instanceName, options) == null) {
+                promise.reject(
+                    "missing_configuration",
+                    "Intempt.init could not create instance '$instanceName'. " +
+                        "The token must be a valid source token and the instance name non-blank.",
+                )
+                return
+            }
+            promise.resolve(null)
+        } catch (e: Exception) {
+            promise.reject("unknown", e.message ?: "Intempt.init failed", e)
+        }
+    }
+
     // ---------------------------------------------------------------------
     // Capture — every method forwards the SDK's real Boolean
     // ---------------------------------------------------------------------

@@ -133,6 +133,27 @@ public class IntemptReactNative: RCTEventEmitter {
         }
     }
 
+    @objc
+    func initializeWithToken(
+        _ instanceName: String,
+        token: String,
+        useIpAddressForGeolocation: NSNumber?,
+        resolver resolve: @escaping RCTPromiseResolveBlock,
+        rejecter reject: @escaping RCTPromiseRejectBlock
+    ) {
+        do {
+            _ = try IntemptInstance.initialize(
+                token: token,
+                instanceName: instanceName,
+                useIPAddressForGeolocation: useIpAddressForGeolocation?.boolValue ?? true)
+            resolve(nil)
+        } catch let error as IntemptError {
+            rejectIntempt(reject, error)
+        } catch {
+            reject("unknown", error.localizedDescription, error)
+        }
+    }
+
     // MARK: - Capture
 
     @objc

@@ -46,6 +46,7 @@ function rehydrate(value: unknown): unknown {
 /** Spec methods with no instance method of their own; read off the contract file, as check-corpus does. */
 const NON_INSTANCE_METHODS = new Set([
   'initialize',
+  'initializeWithToken',
   ...Object.keys(contractMethods.diagnostics),
   ...Object.keys(contractMethods.bridgeInternal),
 ]);
