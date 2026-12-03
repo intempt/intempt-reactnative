@@ -46,6 +46,26 @@ beforeEach(() => {
   resetNative();
 });
 
+describe('init with a token', () => {
+  const TOKEN = 'h.p.s';
+
+  it('calls the token entry point and not the four-identifier one', async () => {
+    await init({ token: TOKEN });
+    expect(nativeCalls).toEqual([{ fn: 'initializeWithToken', args: ['default', TOKEN, null] }]);
+  });
+
+  it('passes the instance name and the geolocation choice through', async () => {
+    await init({ token: TOKEN, instanceName: 'b', useIpAddressForGeolocation: false });
+    expect(nativeCalls[0]).toEqual({ fn: 'initializeWithToken', args: ['b', TOKEN, false] });
+  });
+
+  it('rejects a blank token before reaching native', async () => {
+    const error = await rejection(init({ token: '  ' }));
+    expect(error.code).toBe(IntemptErrorCode.MissingConfiguration);
+    expect(nativeCalls).toEqual([]);
+  });
+});
+
 describe('init', () => {
   it('passes credentials to native and defaults the instance name', async () => {
     await init(VALID);

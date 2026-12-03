@@ -34,6 +34,13 @@ RCT_EXTERN_METHOD(initialize
                   : (RCTPromiseResolveBlock)resolve rejecter
                   : (RCTPromiseRejectBlock)reject)
 
+RCT_EXTERN_METHOD(initializeWithToken
+                  : (NSString *)instanceName token
+                  : (NSString *)token useIpAddressForGeolocation
+                  : (nullable NSNumber *)useIpAddressForGeolocation resolver
+                  : (RCTPromiseResolveBlock)resolve rejecter
+                  : (RCTPromiseRejectBlock)reject)
+
 // MARK: - Capture
 
 RCT_EXTERN_METHOD(track
