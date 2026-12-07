@@ -25,16 +25,6 @@
 // MARK: - Lifecycle
 
 RCT_EXTERN_METHOD(initialize
-                  : (NSString *)instanceName apiKey
-                  : (NSString *)apiKey orgId
-                  : (NSString *)orgId projectId
-                  : (NSString *)projectId sourceId
-                  : (NSString *)sourceId useIpAddressForGeolocation
-                  : (nullable NSNumber *)useIpAddressForGeolocation resolver
-                  : (RCTPromiseResolveBlock)resolve rejecter
-                  : (RCTPromiseRejectBlock)reject)
-
-RCT_EXTERN_METHOD(initializeWithToken
                   : (NSString *)instanceName token
                   : (NSString *)token useIpAddressForGeolocation
                   : (nullable NSNumber *)useIpAddressForGeolocation resolver

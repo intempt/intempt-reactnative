@@ -26,17 +26,15 @@ export type IntemptValue =
 export type IntemptProperties = Record<string, IntemptValue>;
 
 /**
- * Credentials and instance selection.
+ * Source token and instance selection.
  *
- * Every field but `instanceName` is required and must be non-blank. `apiKey`
- * must be `prefix.secret` — the native side base64s `prefix:secret` into a
- * Basic auth header.
+ * `token` is the 24-character source token created with the source (lowercase Crockford
+ * base32). It carries org, project and source, so no other identifier is passed. Requests go out
+ * as `Authorization: Source <token>` with the app's bundle id / package name as
+ * `X-Intempt-App-Id`; that header is added by the native SDK, not by this package.
  */
 export interface IntemptConfig {
-  apiKey: string;
-  orgId: string;
-  projectId: string;
-  sourceId: string;
+  token: string;
   /** Defaults to `"default"`. Two instances may not share a name. */
   instanceName?: string;
   /**
@@ -55,18 +53,6 @@ export interface IntemptConfig {
    * Honoured on both platforms. It reaches the native SDK directly and overrides
    * `assets/intempt-config.json` on Android, so an RN app never has to edit the native bundle.
    */
-  useIpAddressForGeolocation?: boolean;
-}
-
-/**
- * Per-source client token. It carries org, project and source, so no other identifier is
- * passed. Native decodes it; the signature is checked by the server only.
- */
-export interface IntemptTokenConfig {
-  token: string;
-  /** Defaults to `"default"`. Two instances may not share a name. */
-  instanceName?: string;
-  /** Same meaning as on `IntemptConfig`. */
   useIpAddressForGeolocation?: boolean;
 }
 

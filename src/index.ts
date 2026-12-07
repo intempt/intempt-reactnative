@@ -32,7 +32,6 @@ import type {
   FlagReason,
   FlagRequestError,
   IntemptConfig,
-  IntemptTokenConfig,
   IntemptProperties,
   IntemptValue,
   OrderedProduct,
@@ -59,7 +58,6 @@ export type {
   FlagReason,
   FlagRequestError,
   IntemptConfig,
-  IntemptTokenConfig,
   IntemptProperties,
   IntemptValue,
   OrderedProduct,
@@ -756,17 +754,10 @@ const instances = new Map<string, IntemptInstance>();
  * additionally supports `assets/intempt-config.json`, but a file cannot be the
  * only path — React Native cannot ship native assets on a user's behalf.
  *
- * @throws IntemptError with `MissingConfiguration` if any identifier is blank.
+ * @throws IntemptError with `MissingConfiguration` if the token is blank.
  */
-export async function init(config: IntemptConfig | IntemptTokenConfig): Promise<IntemptInstance> {
-  if ('token' in config) {
-    requireNonBlank(config.token, 'token');
-  } else {
-    requireNonBlank(config.apiKey, 'apiKey');
-    requireNonBlank(config.orgId, 'orgId');
-    requireNonBlank(config.projectId, 'projectId');
-    requireNonBlank(config.sourceId, 'sourceId');
-  }
+export async function init(config: IntemptConfig): Promise<IntemptInstance> {
+  requireNonBlank(config.token, 'token');
 
   const instanceName = config.instanceName ?? DEFAULT_INSTANCE;
 
@@ -790,25 +781,12 @@ export async function init(config: IntemptConfig | IntemptTokenConfig): Promise<
   }
 
   try {
-    // null, not `?? true`: see the note on the legacy call below.
+    // null, not `?? true`. On Android a non-null value OVERRIDES assets/intempt-config.json,
+    // so defaulting here silently flipped a customer's "useIpAddressForGeolocation": false
+    // back on whenever JS omitted the option -- a privacy regression delivered by an SDK
+    // upgrade with no code change on their side. null defers to the file.
     const geolocation = config.useIpAddressForGeolocation ?? null;
-    if ('token' in config) {
-      await NativeIntempt.initializeWithToken(instanceName, config.token, geolocation);
-    } else {
-    await NativeIntempt.initialize(
-      instanceName,
-      config.apiKey,
-      config.orgId,
-      config.projectId,
-      config.sourceId,
-      // null, not `?? true`. On Android a non-null value OVERRIDES
-      // assets/intempt-config.json, so defaulting here silently flipped a customer's
-      // "useIpAddressForGeolocation": false back on whenever JS omitted the option --
-      // a privacy regression delivered by an SDK upgrade with no code change on their
-      // side. android-sdk made the field nullable precisely so null defers to the file.
-      geolocation
-    );
-    }
+    await NativeIntempt.initialize(instanceName, config.token, geolocation);
   } catch (error) {
     throw fromNativeRejection(error, 'init');
   }

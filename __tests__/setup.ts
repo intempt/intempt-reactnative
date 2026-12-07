@@ -31,7 +31,6 @@ jest.mock('../src/NativeIntempt', () => {
   // Declared inside the factory for the same hoisting reason.
   const METHODS = [
     'initialize',
-    'initializeWithToken',
     'track',
     'identify',
     'group',

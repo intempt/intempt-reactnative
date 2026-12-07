@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.0 — unreleased
+
+**BREAKING.** Pins intempt-android 9.0.0 and intempt-swift (CocoaPods `Intempt`) 1.0.0, which accept
+the short source token only. Both natives are unreleased at the time of writing; verified against
+local native builds. `npm run check:native-pins` must be green before a release is tagged.
+
+### Changed
+
+- **`init({ token })` replaces `init({ apiKey, orgId, projectId, sourceId })`.** `token` is the
+  24-character source token created with the source. The apiKey path is removed, as in the native
+  SDKs. Requests carry `Authorization: Source <token>` and the app's package name / bundle id as
+  `X-Intempt-App-Id`; add that identifier to the source's allowed apps.
+- `IntemptErrorCode.MalformedApiKey` is now `MalformedSourceToken` (`malformed_source_token`).
+- The native bridge method `initializeWithToken` is folded into `initialize(instanceName, token,
+  useIpAddressForGeolocation)`.
+
 ## 0.6.0 — 2026-11-30
 
 **BREAKING.** Pins intempt-swift (CocoaPods `Intempt`) 0.7.0 and intempt-android 8.0.0, both

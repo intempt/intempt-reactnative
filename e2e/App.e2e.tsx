@@ -41,13 +41,10 @@ async function check(name: string, fn: () => Promise<string>): Promise<void> {
 
 async function run(): Promise<void> {
   const cfg = {
-    apiKey: process.env.INTEMPT_API_KEY ?? '',
-    orgId: process.env.INTEMPT_ORG_ID ?? '',
-    projectId: process.env.INTEMPT_PROJECT_ID ?? '',
-    sourceId: process.env.INTEMPT_SOURCE_ID ?? '',
+    token: process.env.INTEMPT_SOURCE_TOKEN ?? '',
   };
 
-  if (!cfg.apiKey || !cfg.orgId || !cfg.projectId || !cfg.sourceId) {
+  if (!cfg.token) {
     // Skips rather than fails, matching the Swift SDK's live tests: a fork
     // without secrets still gets a green suite.
     // eslint-disable-next-line no-console

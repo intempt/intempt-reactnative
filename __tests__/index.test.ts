@@ -35,10 +35,7 @@ async function rejection(promise: Promise<unknown>): Promise<IntemptError> {
 }
 
 const VALID = {
-  apiKey: 'prefix.secret',
-  orgId: 'org-1',
-  projectId: 'proj-1',
-  sourceId: 'src-1',
+  token: '0123456789abcdefghjkmnpq',
 };
 
 beforeEach(() => {
@@ -46,32 +43,12 @@ beforeEach(() => {
   resetNative();
 });
 
-describe('init with a token', () => {
-  const TOKEN = 'h.p.s';
-
-  it('calls the token entry point and not the four-identifier one', async () => {
-    await init({ token: TOKEN });
-    expect(nativeCalls).toEqual([{ fn: 'initializeWithToken', args: ['default', TOKEN, null] }]);
-  });
-
-  it('passes the instance name and the geolocation choice through', async () => {
-    await init({ token: TOKEN, instanceName: 'b', useIpAddressForGeolocation: false });
-    expect(nativeCalls[0]).toEqual({ fn: 'initializeWithToken', args: ['b', TOKEN, false] });
-  });
-
-  it('rejects a blank token before reaching native', async () => {
-    const error = await rejection(init({ token: '  ' }));
-    expect(error.code).toBe(IntemptErrorCode.MissingConfiguration);
-    expect(nativeCalls).toEqual([]);
-  });
-});
-
 describe('init', () => {
-  it('passes credentials to native and defaults the instance name', async () => {
+  it('passes the token to native and defaults the instance name', async () => {
     await init(VALID);
     expect(nativeCalls[0]).toEqual({
       fn: 'initialize',
-      args: ['default', 'prefix.secret', 'org-1', 'proj-1', 'src-1', null],
+      args: ['default', VALID.token, null],
     });
   });
 
@@ -86,12 +63,12 @@ describe('init', () => {
   // behaviour for everyone else is unchanged.
   it('omits the geolocation choice rather than asserting a default', async () => {
     await init(VALID);
-    expect(nativeCalls[0]?.args[5]).toBeNull();
+    expect(nativeCalls[0]?.args[2]).toBeNull();
   });
 
   it('passes the geolocation opt-out through to native', async () => {
     await init({ ...VALID, useIpAddressForGeolocation: false });
-    expect(nativeCalls[0]?.args[5]).toBe(false);
+    expect(nativeCalls[0]?.args[2]).toBe(false);
   });
 
   // The other half of the same contract: an explicit true must still reach native, so a
@@ -99,20 +76,22 @@ describe('init', () => {
   // unconditionally would also pass the test above.
   it('passes an explicit geolocation opt-in through to native', async () => {
     await init({ ...VALID, useIpAddressForGeolocation: true });
-    expect(nativeCalls[0]?.args[5]).toBe(true);
+    expect(nativeCalls[0]?.args[2]).toBe(true);
   });
 
-  it.each([
-    ['apiKey', { ...VALID, apiKey: '' }],
-    ['orgId', { ...VALID, orgId: '   ' }],
-    ['projectId', { ...VALID, projectId: '' }],
-    ['sourceId', { ...VALID, sourceId: ' ' }],
-  ])('rejects a blank %s before touching native', async (_field, config) => {
-    await expect(init(config)).rejects.toThrow(IntemptError);
-    await expect(init(config)).rejects.toMatchObject({
+  it.each(['', '   ', '\t\n'])('rejects a blank token %j before touching native', async (token) => {
+    await expect(init({ token })).rejects.toThrow(IntemptError);
+    await expect(init({ token })).rejects.toMatchObject({
       code: IntemptErrorCode.MissingConfiguration,
     });
-    // The point of validating here is to not hand native a blank identifier.
+    expect(nativeCalls).toHaveLength(0);
+  });
+
+  it('rejects a legacy apiKey config before touching native', async () => {
+    const legacy = { apiKey: 'prefix.secret', orgId: 'o', projectId: 'p', sourceId: 's' };
+    await expect(init(legacy as never)).rejects.toMatchObject({
+      code: IntemptErrorCode.MissingConfiguration,
+    });
     expect(nativeCalls).toHaveLength(0);
   });
 
@@ -184,10 +163,10 @@ describe('init', () => {
   });
 
   it('does not register the instance when native initialisation fails', async () => {
-    nativeRejections.initialize = { code: 'malformed_api_key', message: 'bad key' };
+    nativeRejections.initialize = { code: 'malformed_source_token', message: 'bad token' };
 
     await expect(init(VALID)).rejects.toMatchObject({
-      code: IntemptErrorCode.MalformedApiKey,
+      code: IntemptErrorCode.MalformedSourceToken,
     });
     // A registered instance after a failed init would let every later call
     // resolve against an instance native does not have.

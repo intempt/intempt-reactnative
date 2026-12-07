@@ -68,12 +68,16 @@ Pod::Spec.new do |s|
   # with FlagValues, which records an exposure when a value is read. The bridge copies
   # snapshot() (no exposure) and calls the map's expose(_:) per key JS reads (FlagHandles).
   #
+  # 1.0.0 is BREAKING: the short source token is the only credential
+  # (`IntemptInstance.initialize(token:)`, `Authorization: Source <token>` plus the bundle id as
+  # `X-Intempt-App-Id`); the apiKey/orgId/projectId/sourceId overload and malformedAPIKey are gone.
+  #
   # Exact rather than '~> 0.3': this bridge compiles against symbols it does not own, so a
   # new SDK minor should not reach a customer's build before this repo's CI has seen it.
   #
   # `npm run check:native-pins` resolves this against trunk on every CI run and downloads
   # what it selects to confirm the symbol is really in there. Do not tag while it is red.
-  s.dependency 'Intempt', '0.7.0'
+  s.dependency 'Intempt', '1.0.0'
 
   # install_modules_dependencies wires React-Core, and on the new architecture
   # also ReactCommon, RCT-Folly, glog and the generated spec. Available in

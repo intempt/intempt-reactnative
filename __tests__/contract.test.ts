@@ -46,7 +46,6 @@ function rehydrate(value: unknown): unknown {
 /** Spec methods with no instance method of their own; read off the contract file, as check-corpus does. */
 const NON_INSTANCE_METHODS = new Set([
   'initialize',
-  'initializeWithToken',
   ...Object.keys(contractMethods.diagnostics),
   ...Object.keys(contractMethods.bridgeInternal),
 ]);
@@ -54,10 +53,7 @@ const NON_INSTANCE_METHODS = new Set([
 async function freshInstance(): Promise<IntemptInstance> {
   __resetInstanceRegistryForTests();
   const instance = await init({
-    apiKey: 'prefix.secret',
-    orgId: 'org-1',
-    projectId: 'proj-1',
-    sourceId: 'src-1',
+    token: '0123456789abcdefghjkmnpq',
   });
   resetNative();
   return instance;
