@@ -107,7 +107,11 @@ dependencies {
   // an exposure when a value is read (get, values, entries). A whole-map copy would expose every
   // served flag, so the bridge copies FlagMap.snapshot() (no exposure) and calls expose(key) per
   // key JS reads (FlagHandles).
-  implementation "com.intempt.sdk:intempt-android:${project.findProperty('intemptAndroidVersion') ?: '8.0.0'}"
+  //
+  // 9.0.0 is BREAKING: the short source token (`Authorization: Source <token>`, plus the app's
+  // package name as `X-Intempt-App-Id`) is the only credential. `Intempt.initialize(context, token,
+  // instanceName, options)` replaces the apiKey/orgId/projectId/sourceId overloads.
+  implementation "com.intempt.sdk:intempt-android:${project.findProperty('intemptAndroidVersion') ?: '9.0.0'}"
 
   // JsonLeaves.kt and FlagValueTest import kotlinx.serialization.json directly, so the bridge
   // declares it rather than leaning on intempt-android's transitive copy (2.0.1 shipped it as

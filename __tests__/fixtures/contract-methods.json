@@ -18,7 +18,7 @@
   "source": "intempt-swift/docs/SDK-API-CONTRACT.md",
   "syncedAt": "2026-08-25",
   "methods": {
-    "initialize": "init(apiKey, orgId, projectId, sourceId, instanceName)",
+    "initialize": "init(token, instanceName)",
     "track": "track(eventTitle, data?) -> Bool",
     "identify": "identify(userId, eventTitle, userAttributes?, data?) -> Bool",
     "group": "group(accountId, eventTitle, accountAttributes?) -> Bool",
@@ -61,7 +61,6 @@
     "getSdkVersion": "Bridged, but not a contract method. Reports the NATIVE SDK's version \u2014 intempt-swift or intempt-android \u2014 which is what someone debugging an integration needs and which no contract method exposes. Kept in its own category rather than notBridged, because it IS on the spec."
   },
   "bridgeInternal": {
-    "initializeWithToken": "Bridged, but not a contract method: the module-level init for a per-source token (`initialize({ token })` in JS), the counterpart of `initialize` for the legacy key. It has no instance form, so it takes no corpus fixture; __tests__/index.test.ts covers its native call and the geolocation null/false cases.",
     "exposeFlag": "Bridged, but not a contract method: allFlags resolves the native snapshot() (no exposure) and a token for the map that served it; the first JS read of a key calls exposeFlag(token, key), which calls that map's expose(key). Reached only through allFlags; __tests__/flags.test.ts covers it.",
     "setFlagErrorListener": "Bridged, but not a contract method: turns the native onFlagError on or off for one instance. Reached only through the JS onFlagError property; __tests__/flag-errors.test.ts covers it.",
     "addListener": "NativeEventEmitter's own contract, not an SDK method: iOS's RCTEventEmitter counts listeners and drops events without one, and Android warns when the module lacks it. Used only by onFlagError.",

@@ -66,10 +66,7 @@ wrapper over the native Intempt SDKs, so it works exactly where they do and nowh
 import { init } from '@intempt-technologies/react-native';
 
 const intempt = await init({
-  apiKey: 'yourPrefix.yourSecret',
-  orgId: 'your-org',
-  projectId: 'your-project',
-  sourceId: 'your-source',
+  token: 'your-24-character-source-token',
 });
 
 await intempt.track('Signed up', { plan: 'pro', seats: 3, trial: false });

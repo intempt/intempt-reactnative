@@ -41,10 +41,7 @@ async function rejection(promise: Promise<unknown>): Promise<IntemptError> {
 }
 
 const VALID = {
-  apiKey: "prefix.secret",
-  orgId: "org-1",
-  projectId: "proj-1",
-  sourceId: "src-1",
+  token: '0123456789abcdefghjkmnpq',
 };
 
 async function sdk() {
@@ -228,14 +225,14 @@ describe("requireNonBlank — index.ts:93", () => {
     ["newline only", "\n"],
     ["mixed whitespace", " \t\n "],
   ])("rejects %s", async (_label, value) => {
-    await expect(init({ ...VALID, apiKey: value })).rejects.toMatchObject({
+    await expect(init({ ...VALID, token: value })).rejects.toMatchObject({
       code: IntemptErrorCode.MissingConfiguration,
     });
   });
 
-  it("rejects a non-string identifier", async () => {
+  it("rejects a non-string token", async () => {
     await expect(
-      init({ ...VALID, orgId: 42 as unknown as string }),
+      init({ ...VALID, token: 42 as unknown as string }),
     ).rejects.toMatchObject({ code: IntemptErrorCode.MissingConfiguration });
   });
 
@@ -243,7 +240,7 @@ describe("requireNonBlank — index.ts:93", () => {
   // requireNonBlank. The message is the only thing telling an integrator WHICH
   // of the four identifiers is wrong; blanking the name leaves them with
   // " must be a non-empty string" and four candidates.
-  it.each(["apiKey", "orgId", "projectId", "sourceId"])(
+  it.each(["token"])(
     "names %s in the message when it is the blank one",
     async (field) => {
       await expect(init({ ...VALID, [field]: "" })).rejects.toThrow(
@@ -489,14 +486,14 @@ describe("error identity and module shape", () => {
 
   it("labels a failed init as init", async () => {
     // Killed: StringLiteral in `fromNativeRejection(error, 'init')`.
-    nativeRejections.initialize = { code: "malformed_api_key", message: "bad" };
+    nativeRejections.initialize = { code: "malformed_source_token", message: "bad" };
     __resetInstanceRegistryForTests();
     expect((await rejection(init(VALID))).method).toBe("init");
   });
 
   it("attaches the init method to a blank-identifier rejection", async () => {
     // Killed: ObjectLiteral `{ method: 'init' }` -> `{}` in requireNonBlank.
-    expect((await rejection(init({ ...VALID, orgId: "" }))).method).toBe(
+    expect((await rejection(init({ ...VALID, token: "" }))).method).toBe(
       "init",
     );
   });

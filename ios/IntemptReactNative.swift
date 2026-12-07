@@ -66,7 +66,7 @@ public class IntemptReactNative: RCTEventEmitter {
     private func code(for error: Error) -> String {
         guard let intemptError = error as? IntemptError else { return "unknown" }
         switch intemptError {
-        case .malformedAPIKey: return "malformed_api_key"
+        case .malformedSourceToken: return "malformed_source_token"
         case .missingConfiguration: return "missing_configuration"
         case .invalidPropertyValue: return "invalid_property_value"
         case .missingIdentity: return "missing_identity"
@@ -108,33 +108,6 @@ public class IntemptReactNative: RCTEventEmitter {
 
     @objc
     func initialize(
-        _ instanceName: String,
-        apiKey: String,
-        orgId: String,
-        projectId: String,
-        sourceId: String,
-        useIpAddressForGeolocation: NSNumber?,
-        resolver resolve: @escaping RCTPromiseResolveBlock,
-        rejecter reject: @escaping RCTPromiseRejectBlock
-    ) {
-        do {
-            _ = try IntemptInstance.initialize(
-                apiKey: apiKey,
-                orgId: orgId,
-                projectId: projectId,
-                sourceId: sourceId,
-                instanceName: instanceName,
-                useIPAddressForGeolocation: useIpAddressForGeolocation?.boolValue ?? true)
-            resolve(nil)
-        } catch let error as IntemptError {
-            rejectIntempt(reject, error)
-        } catch {
-            reject("unknown", error.localizedDescription, error)
-        }
-    }
-
-    @objc
-    func initializeWithToken(
         _ instanceName: String,
         token: String,
         useIpAddressForGeolocation: NSNumber?,
