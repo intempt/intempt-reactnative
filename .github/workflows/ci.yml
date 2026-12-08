@@ -343,8 +343,5 @@ jobs:
           # EXPO_PUBLIC_ prefix: Expo inlines these at build time, which is how
           # they reach a release bundle at all.
           EXPO_PUBLIC_INTEMPT_E2E: '1'
-          EXPO_PUBLIC_INTEMPT_API_KEY: ${{ secrets.INTEMPT_API_KEY }}
-          EXPO_PUBLIC_INTEMPT_ORG_ID: ${{ secrets.INTEMPT_ORG_ID }}
-          EXPO_PUBLIC_INTEMPT_PROJECT_ID: ${{ secrets.INTEMPT_PROJECT_ID }}
-          EXPO_PUBLIC_INTEMPT_SOURCE_ID: ${{ secrets.INTEMPT_SOURCE_ID }}
+          EXPO_PUBLIC_INTEMPT_SOURCE_TOKEN: ${{ secrets.INTEMPT_SOURCE_TOKEN }}
         run: ./scripts/run-e2e-ios.sh "$RUNNER_TEMP/e2e"
