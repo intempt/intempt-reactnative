@@ -127,7 +127,8 @@ class IntemptReactNativeModule(
                 promise.reject(
                     "malformed_source_token",
                     "Intempt.init could not create instance '$instanceName'. " +
-                        "The token must be a 24-character source token and the instance name non-blank.",
+                        "Intempt.initialize returns null for a token that is not a 24-character source token, " +
+                        "a blank instance name, or another initialize call that won the race.",
                 )
                 return
             }

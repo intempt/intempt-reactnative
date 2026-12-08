@@ -236,10 +236,9 @@ describe("requireNonBlank — index.ts:93", () => {
     ).rejects.toMatchObject({ code: IntemptErrorCode.MissingConfiguration });
   });
 
-  // Kills the StringLiteral mutants on each field name passed to
-  // requireNonBlank. The message is the only thing telling an integrator WHICH
-  // of the four identifiers is wrong; blanking the name leaves them with
-  // " must be a non-empty string" and four candidates.
+  // Kills the StringLiteral mutant on the field name passed to requireNonBlank.
+  // The message is what tells an integrator which field is blank; blanking the
+  // name leaves them with " must be a non-empty string".
   it.each(["token"])(
     "names %s in the message when it is the blank one",
     async (field) => {

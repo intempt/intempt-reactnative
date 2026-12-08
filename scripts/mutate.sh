@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Mutation-test wrapper (EXECUTION_PROTOCOL.md section 7).
+# Mutation-test wrapper (brain/engineering/EXECUTION_PROTOCOL.md section 7).
 # Runs Stryker in a DISPOSABLE git worktree, never in place: an interrupted run
 # (Ctrl-C, OOM, timeout) would otherwise strand live mutations in the working tree.
 # It measures COMMITTED state; commit first. The worktree is removed on exit.

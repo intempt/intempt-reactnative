@@ -13,8 +13,8 @@ local native builds. `npm run check:native-pins` must be green before a release 
   SDKs. Requests carry `Authorization: Source <token>` and the app's package name / bundle id as
   `X-Intempt-App-Id`; add that identifier to the source's allowed apps.
 - `IntemptErrorCode.MalformedApiKey` is now `MalformedSourceToken` (`malformed_source_token`).
-- The native bridge method `initializeWithToken` is folded into `initialize(instanceName, token,
-  useIpAddressForGeolocation)`.
+- The native bridge `initialize` now takes `(instanceName, token, useIpAddressForGeolocation)`
+  instead of the apiKey/orgId/projectId/sourceId arguments.
 
 ## 0.6.0 — 2026-11-30
 
