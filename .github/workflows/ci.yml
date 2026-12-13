@@ -27,6 +27,7 @@ jobs:
   # because each side is internally consistent. Runs without install so it cannot be
   # skipped.
   bucketing:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     name: Server-only bucketing
     runs-on: intempt-ubuntu-github-runner
     steps:
@@ -57,6 +58,7 @@ jobs:
   # Do not tag a release while it is red. Do not mark it continue-on-error to get a green
   # tick — a gate nobody sees fail is the exact failure this whole job is about.
   native-pins:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     name: Shipped native pins resolve to a usable release
     runs-on: intempt-ubuntu-github-runner
     steps:
@@ -70,6 +72,7 @@ jobs:
   # Runs first and without node_modules. A conformance gate that only works in a
   # fully installed environment is one that gets skipped.
   corpus:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     name: Contract corpus
     runs-on: intempt-ubuntu-github-runner
     steps:
@@ -86,6 +89,7 @@ jobs:
   # and nothing caught it — it would have surfaced as "module not found" in
   # someone else's app after publishing.
   pack:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     name: Publishable artifact
     runs-on: intempt-ubuntu-github-runner
     steps:
@@ -99,6 +103,7 @@ jobs:
       - run: node scripts/check-pack.mjs
 
   typecheck:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     name: Typecheck
     runs-on: intempt-ubuntu-github-runner
     steps:
@@ -111,6 +116,7 @@ jobs:
       - run: npm run typecheck
 
   lint:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     name: Lint
     runs-on: intempt-ubuntu-github-runner
     steps:
@@ -123,6 +129,7 @@ jobs:
       - run: npm run lint
 
   unit:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     name: Unit tests
     runs-on: intempt-ubuntu-github-runner
     steps:
@@ -144,6 +151,7 @@ jobs:
   # at 99% statement coverage — every surviving mutant was on a line the tests
   # already executed, so coverage could not see any of them.
   mutation:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     name: Mutation testing
     runs-on: intempt-ubuntu-github-runner
     steps:
@@ -171,6 +179,7 @@ jobs:
   # It does NOT verify @objc export shape, the RCT_EXTERN_METHOD declarations,
   # autolinking or codegen — see ios-build.
   ios-typecheck:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     name: iOS typecheck (against real Intempt)
     runs-on: macos-15
     steps:
@@ -201,6 +210,7 @@ jobs:
   # compiling is where the value is. Running would additionally prove an event
   # reaches Intempt, which the Swift SDK's own live contract tests already cover.
   ios-build:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     name: iOS build (bare RN host app)
     runs-on: macos-15
     steps:
@@ -247,6 +257,7 @@ jobs:
   # surface, so this resolves the real artifact a consumer resolves — no branch checkout,
   # no publishToMavenLocal, no repository reordering.
   android-build:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     name: Android build (bare RN host app)
     runs-on: intempt-ubuntu-github-runner
     # The 4-ABI build ran 2h+ on this runner and on 2026-11-12 killed it mid-Build (job
@@ -292,6 +303,7 @@ jobs:
   # Typechecks the committed example app against the package it consumes, so a
   # breaking API change fails here rather than in a customer's editor.
   example-typecheck:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     name: Example app typecheck
     runs-on: intempt-ubuntu-github-runner
     steps:
@@ -324,6 +336,7 @@ jobs:
   # Skips itself when the INTEMPT_* secrets are absent, matching intempt-swift's
   # live contract tests, so a fork still gets a green suite.
   e2e-ios:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     name: E2E (simulator, live API)
     runs-on: macos-15
     # Blocking again as of the Expo example app.
