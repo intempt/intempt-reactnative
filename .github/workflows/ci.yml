@@ -6,8 +6,8 @@ on:
   pull_request:
 
 # NO NATIVE JOB BUILDS AGAINST A BRANCH. Every job below resolves the artifacts a consumer
-# resolves: intempt-swift v1.0.1 as a Swift Package Manager tag (via the podspec's
-# spm_dependency), and intempt-android from Maven Central at the version android/build.gradle pins.
+# resolves: intempt-swift v1.0.1 from its git tag (via the Podfile line added below), and
+# intempt-android from Maven Central at the version android/build.gradle pins.
 #
 # The two INTEMPT_*_REF variables that used to live here pointed every native job at
 # `feature/experiences-flags` of the two SDKs. Four jobs went green that way while the
@@ -41,7 +41,7 @@ jobs:
           GUARD_SRC: src
 
   # The gate that catches a pin a consumer cannot use. It was red by design before both SDKs
-  # published the flag surface, and turns green only when the pinned intempt-swift SPM tag and
+  # published the flag surface, and turns green only when the pinned intempt-swift git tag and
   # intempt-android artifact both exist and carry the symbol.
   #
   # It exists because four native jobs once went green against `feature/experiences-flags`
@@ -190,8 +190,8 @@ jobs:
           # DERIVED, never duplicated. A second copy of the version is a second thing to
           # forget, and "the native jobs are green against an SDK the shipped pin does not
           # select" is a failure this repo has already had once.
-          v="$(sed -n '/^[[:space:]]*spm_dependency($/,/)/p' IntemptReactNative.podspec | sed -n "s/.*version:[[:space:]]*'\([^']*\)'.*/\1/p" | head -1)"
-          [ -n "$v" ] || { echo "could not read the intempt-swift SPM version out of IntemptReactNative.podspec" >&2; exit 1; }
+          v="$(sed -n "s/^[[:space:]]*s\.dependency 'Intempt', '\([^']*\)'.*/\1/p" IntemptReactNative.podspec)"
+          [ -n "$v" ] || { echo "could not read the Intempt pin out of IntemptReactNative.podspec" >&2; exit 1; }
           echo "swift_tag=v$v" >> "$GITHUB_OUTPUT"
       - name: Check out intempt-swift at the tag the podspec pins
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -229,14 +229,12 @@ jobs:
         run: |
           npm install
           npm install ../intempt-react-native
+      - name: Add the git-sourced Intempt pod
+        working-directory: HostApp/ios
+        run: python3 ../../intempt-react-native/scripts/add-intempt-pod.py Podfile
       - name: Install pods
         working-directory: HostApp/ios
-        run: |
-          # No Podfile override. The podspec attaches intempt-swift v1.0.1 through React Native's
-          # spm_dependency helper (react_native_post_install), which resolves the same SPM tag a
-          # customer resolves — that is the point of this job. An override here is what let four
-          # native jobs pass against a release no consumer could obtain.
-          pod install
+        run: pod install
       - name: Compile
         working-directory: HostApp/ios
         run: |

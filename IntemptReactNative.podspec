@@ -75,28 +75,12 @@ Pod::Spec.new do |s|
   # Exact rather than '~> 0.3': this bridge compiles against symbols it does not own, so a
   # new SDK minor should not reach a customer's build before this repo's CI has seen it.
   #
-  # `npm run check:native-pins` checks the intempt-swift SPM tag on every CI run and downloads
+  # `npm run check:native-pins` verifies the intempt-swift git tag on every CI run and downloads
   # what it points at to confirm the symbol is really in there. Do not tag while it is red.
   #
-  # iOS uses Swift Package Manager, not CocoaPods: trunk has refused new podspecs since
-  # 2026-12-02 and serves Intempt only up to 0.7.0, so `s.dependency 'Intempt'` can never
-  # resolve 1.0.1. intempt-swift publishes that exact release as SPM tag v1.0.1 (product and
-  # module `Intempt`), so `import Intempt` in ios/*.swift is unchanged.
-  #
-  # `spm_dependency` is React Native's Podfile helper (react-native >= 0.75); it attaches the
-  # package to this pod's Xcode target in react_native_post_install.
-  if defined?(spm_dependency)
-    spm_dependency(
-      s,
-      url: 'https://github.com/intempt/intempt-swift.git',
-      requirement: { kind: 'exactVersion', version: '1.0.1' },
-      products: ['Intempt'],
-    )
-  else
-    # React Native < 0.75 has no spm_dependency. This package's peer range starts at 0.76, so
-    # this is unreachable in a supported app: stop with the cause named rather than omit the SDK.
-    raise 'IntemptReactNative requires React Native >= 0.76 (spm_dependency). CocoaPods trunk is read-only and cannot serve Intempt 1.0.1.'
-  end
+  # Trunk is read-only (no new podspecs since 2026-12-02) and cannot serve 1.0.1, so the consumer's
+  # Podfile supplies the source: `pod 'Intempt', :git => …, :tag => 'v1.0.1'`. See README "Install".
+  s.dependency 'Intempt', '1.0.1'
 
   # install_modules_dependencies wires React-Core, and on the new architecture
   # also ReactCommon, RCT-Folly, glog and the generated spec. Available in

@@ -14,9 +14,9 @@ on iOS and [intempt-android](https://github.com/intempt/intempt-android) on Andr
 | JavaScript / TypeScript layer | complete |
 | TurboModule spec + codegen config | complete |
 | Contract fixture corpus | complete, 32 fixtures over 29 methods |
-| iOS native module | complete, **typechecked** against intempt-swift v1.0.1 (SPM) |
+| iOS native module | complete, **typechecked** against intempt-swift v1.0.1 |
 | Android native module | complete against `intempt-android` 3.1; 3 push methods reject |
-| iOS distribution | **published** — intempt-swift `v1.0.1` via Swift Package Manager (product `Intempt`) |
+| iOS distribution | **available** — intempt-swift `v1.0.1` as a git-sourced CocoaPods pod |
 | Android distribution | **published** — `intempt-android` 3.1.0 on Maven Central |
 | npm distribution | **not yet published** — release workflow ready, no tag cut yet |
 
@@ -26,9 +26,22 @@ on iOS and [intempt-android](https://github.com/intempt/intempt-android) on Andr
 npm install @intempt-technologies/react-native
 ```
 
+`Intempt` is not on CocoaPods trunk (trunk stopped accepting new podspecs on 2026-12-02), so your
+app's `Podfile` supplies it from the intempt-swift git tag. Add this inside your app target:
+
+```ruby
+pod 'Intempt', :git => 'https://github.com/intempt/intempt-swift.git', :tag => 'v1.0.1'
+```
+
 ```sh
 cd ios && pod install
 ```
+
+**Bare React Native:** the `Podfile` line is required. Without it, `pod install` cannot satisfy this
+package's `Intempt` 1.0.1 dependency (trunk tops out at 0.7.0).
+
+**Expo:** `expo prebuild` rewrites `ios/Podfile`, so keep the line either by committing `ios/` or
+with a config plugin that uses `withDangerousMod` to insert it before `pod install`.
 
 No JavaScript dependencies. Everything this package needs is generated natively.
 
@@ -223,12 +236,12 @@ therefore the one that keeps a person's assignment stable across it.
 
 
 > **Both native pins resolve to a release that carries the flag surface**: intempt-swift
-> `v1.0.1` as a Swift Package Manager tag (declared with React Native's `spm_dependency`, so
-> `pod install` attaches it via `react_native_post_install`) and
-> `com.intempt.sdk:intempt-android:9.0.1` on Maven Central. Earlier pins selected releases that
-> predated `FlagContext`, and a consumer's first build failed with `cannot find 'FlagContext'
-> in scope`. `npm run check:native-pins` re-measures both sources on every CI run — it downloads
-> what each pin selects and looks for the symbol, so a version number is never taken as evidence.
+> `v1.0.1` from its git tag (add `pod 'Intempt', :git => …, :tag => 'v1.0.1'` to your Podfile,
+> because CocoaPods trunk is read-only) and `com.intempt.sdk:intempt-android:9.0.1` on Maven
+> Central. Earlier pins selected releases that predated `FlagContext`, and a consumer's first build
+> failed with `cannot find 'FlagContext' in scope`. `npm run check:native-pins` re-measures both
+> sources on every CI run — it downloads what each pin selects and looks for the symbol, so a
+> version number is never taken as evidence.
 
 ### Recommendations
 
