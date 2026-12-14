@@ -2,7 +2,7 @@
 
 ## 1.0.0 — unreleased
 
-**BREAKING.** Pins intempt-android 9.0.0 and intempt-swift (CocoaPods `Intempt`) 1.0.0, which accept
+**BREAKING.** Pins intempt-android 9.0.1 and intempt-swift (CocoaPods `Intempt`) 1.0.1, which accept
 the short source token only. Both natives are unreleased at the time of writing; verified against
 local native builds. `npm run check:native-pins` must be green before a release is tagged.
 

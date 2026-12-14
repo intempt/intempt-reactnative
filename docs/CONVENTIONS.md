@@ -8,7 +8,7 @@ to this repo. Where the two disagree, the contract wins and this file is the bug
 ## The rules that come from the contract
 
 - **Superseded 2026-12-06 (plan.md Decisions 6 Dec items 17, 22, 30):** the native SDKs this bridge
-  wraps (intempt-swift 1.0.0, intempt-android 9.0.0) read flags from the `flags` object of
+  wraps (intempt-swift 1.0.1, intempt-android 9.0.1) read flags from the `flags` object of
   `POST /v1/choose`, so `variation` follows them. The next bullet is the pre-6-Dec rule, kept as history.
 - **`variation` reads flags only** (intempt-swift 0.7.0 / intempt-android 8.0.0, SDK-ALIGN D20).
   Experiments and personalizations are read with `choose()`, bridged to the native SDKs' own; an
