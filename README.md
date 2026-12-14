@@ -14,9 +14,9 @@ on iOS and [intempt-android](https://github.com/intempt/intempt-android) on Andr
 | JavaScript / TypeScript layer | complete |
 | TurboModule spec + codegen config | complete |
 | Contract fixture corpus | complete, 32 fixtures over 29 methods |
-| iOS native module | complete, **typechecked** against `Intempt` 0.2.0 |
+| iOS native module | complete, **typechecked** against intempt-swift v1.0.1 (SPM) |
 | Android native module | complete against `intempt-android` 3.1; 3 push methods reject |
-| iOS distribution | **published** — `Intempt 0.2.0` on CocoaPods trunk |
+| iOS distribution | **published** — intempt-swift `v1.0.1` via Swift Package Manager (product `Intempt`) |
 | Android distribution | **published** — `intempt-android` 3.1.0 on Maven Central |
 | npm distribution | **not yet published** — release workflow ready, no tag cut yet |
 
@@ -222,12 +222,13 @@ SDK supplies the device identifier it already holds — the one that survives si
 therefore the one that keeps a person's assignment stable across it.
 
 
-> **Both native pins resolve to a release that carries the flag surface**, as of 2026-08-31:
-> `Intempt 0.2.0` on CocoaPods trunk and `com.intempt.sdk:intempt-android:3.1.0` on Maven Central.
-> Before those releases existed the pins selected 0.1.0 and 3.0.4, and a consumer's first build
-> failed with `cannot find 'FlagContext' in scope`. `npm run check:native-pins` re-measures both
-> registries on every CI run — it downloads what each pin selects and looks for the symbol, so a
-> version number is never taken as evidence.
+> **Both native pins resolve to a release that carries the flag surface**: intempt-swift
+> `v1.0.1` as a Swift Package Manager tag (declared with React Native's `spm_dependency`, so
+> `pod install` attaches it via `react_native_post_install`) and
+> `com.intempt.sdk:intempt-android:9.0.1` on Maven Central. Earlier pins selected releases that
+> predated `FlagContext`, and a consumer's first build failed with `cannot find 'FlagContext'
+> in scope`. `npm run check:native-pins` re-measures both sources on every CI run — it downloads
+> what each pin selects and looks for the symbol, so a version number is never taken as evidence.
 
 ### Recommendations
 

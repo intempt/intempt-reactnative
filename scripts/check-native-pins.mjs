@@ -18,8 +18,8 @@
  * So this gate ignores every override CI applies and asks only what a consumer's build asks:
  *
  *   1. Which version does the requirement in the shipped podspec / build.gradle actually select
- *      from the registry a consumer resolves from? (Trunk, and Maven Central. Not a branch, not
- *      mavenLocal.)
+ *      from the source a consumer resolves from? (The intempt-swift git tag via Swift Package
+ *      Manager, and Maven Central. Not a branch, not mavenLocal.)
  *   2. Does THAT artifact contain the symbol this bridge calls?
  *
  * Step 2 is why this is a content check and not a version check. A version check needs someone to
@@ -48,51 +48,17 @@ const REQUIRED_SYMBOL = 'FlagContext';
 const podspec = readFileSync(join(root, 'IntemptReactNative.podspec'), 'utf8');
 const gradle = readFileSync(join(root, 'android/build.gradle'), 'utf8');
 
-const podMatch = podspec.match(/s\.dependency\s+'Intempt',\s*'([^']+)'/);
+const spmMatch = podspec.match(
+  /spm_dependency\([\s\S]*?kind:\s*'exactVersion',\s*version:\s*'([^']+)'[\s\S]*?products:\s*\[\s*'Intempt'\s*\]/
+);
 const gradleMatch = gradle.match(
   /com\.intempt\.sdk:intempt-android:\$\{project\.findProperty\('intemptAndroidVersion'\)\s*\?:\s*'([^']+)'\}/
 );
-if (!podMatch) die("could not read the Intempt pod requirement out of IntemptReactNative.podspec");
-if (!gradleMatch) die("could not read the intempt-android version out of android/build.gradle");
+if (!spmMatch) die('could not read the intempt-swift SPM version out of IntemptReactNative.podspec');
+if (!gradleMatch) die('could not read the intempt-android version out of android/build.gradle');
 
-const podRequirement = podMatch[1];
+const swiftVersion = spmMatch[1];
 const androidVersion = gradleMatch[1];
-
-const parts = (v) => v.split('.').map((n) => Number.parseInt(n, 10) || 0);
-function compare(a, b) {
-  const [x, y] = [parts(a), parts(b)];
-  for (let i = 0; i < Math.max(x.length, y.length); i += 1) {
-    const d = (x[i] ?? 0) - (y[i] ?? 0);
-    if (d !== 0) return d;
-  }
-  return 0;
-}
-
-/**
- * What CocoaPods would actually select for `requirement` out of `available`.
- *
- * Exact and optimistic pins only. Anything else throws rather than guessing, because a gate that
- * guesses at a version requirement reports a resolution nobody gets.
- */
-function resolvePod(requirement, available) {
-  if (/^\d+(\.\d+)*$/.test(requirement)) {
-    return available.includes(requirement) ? requirement : null;
-  }
-  const optimistic = requirement.match(/^~>\s*(\d+(?:\.\d+)*)$/);
-  if (optimistic) {
-    const floor = optimistic[1];
-    const ceiling = parts(floor).slice(0, -1);
-    ceiling[ceiling.length - 1] += 1;
-    const matches = available
-      .filter((v) => compare(v, floor) >= 0 && compare(v, ceiling.join('.')) < 0)
-      .sort(compare);
-    return matches.length ? matches[matches.length - 1] : null;
-  }
-  throw new Error(
-    `unsupported pod requirement ${JSON.stringify(requirement)} — this gate reads exact ` +
-      `('0.2.0') and optimistic ('~> 0.2') pins only`
-  );
-}
 
 async function bytes(url) {
   const res = await fetch(url, { redirect: 'follow' });
@@ -120,23 +86,20 @@ function die(...lines) {
   console.error('native pin check FAILED');
   for (const line of lines.flat()) console.error(`  - ${line}`);
   console.error(
-    '\n  This gate measures the artifacts a CONSUMER resolves — CocoaPods trunk and Maven\n' +
-      '  Central — and never a branch or a mavenLocal publish. A version number is not\n' +
+    '\n  This gate measures the artifacts a CONSUMER resolves — the intempt-swift SPM tag and\n' +
+      '  Maven Central — and never a branch or a mavenLocal publish. A version number is not\n' +
       '  evidence: it downloads what the pin selects and looks for the symbol.\n' +
       '\n' +
       '  DO NOT TAG A RELEASE WHILE THIS IS RED. The pins that ship cannot compile this bridge,\n' +
       '  and a consumer\'s first build fails with "cannot find \'FlagContext\' in scope".\n' +
       '\n' +
-      '  To clear it: move the pin in IntemptReactNative.podspec and android/build.gradle to a\n' +
-      '  PUBLISHED version that contains the surface, and make sure no CI override is standing\n' +
-      '  in for one (.github/workflows/ci.yml, scripts/run-e2e-ios.sh). As of 2026-08-31 that is\n' +
-      '  Intempt 0.2.0 on trunk and com.intempt.sdk:intempt-android:3.1.0 on Maven Central.'
+      '  To clear it: point the spm_dependency version in IntemptReactNative.podspec and the\n' +
+      '  intempt-android version in android/build.gradle at a PUBLISHED release that contains\n' +
+      '  the surface, and make sure no CI override is standing in for one\n' +
+      '  (.github/workflows/ci.yml, scripts/run-e2e-ios.sh).'
   );
   process.exit(1);
 }
-
-const trunk = await (await fetch('https://trunk.cocoapods.org/api/v1/pods/Intempt')).json();
-const podVersions = (trunk.versions ?? []).map((v) => v.name);
 
 const metadata = await (
   await fetch('https://repo1.maven.org/maven2/com/intempt/sdk/intempt-android/maven-metadata.xml')
@@ -146,26 +109,23 @@ const mavenVersions = [...metadata.matchAll(/<version>([^<]+)<\/version>/g)].map
 const problems = [];
 
 // ---- iOS ----------------------------------------------------------------------------------
-const resolvedPod = resolvePod(podRequirement, podVersions);
-if (resolvedPod === null) {
+// The podspec takes intempt-swift from SPM, so the release a consumer resolves is the git tag,
+// not a CocoaPods trunk pod. A missing tag fails `pod install`; a present tag without the
+// symbol fails the build.
+const swiftTarball = await bytes(
+  `https://codeload.github.com/intempt/intempt-swift/tar.gz/refs/tags/v${swiftVersion}`
+);
+if (!swiftTarball) {
   problems.push(
-    `IntemptReactNative.podspec pins Intempt '${podRequirement}', which resolves to NOTHING on ` +
-      `CocoaPods trunk. Trunk serves: ${podVersions.join(', ')}. A consumer's \`pod install\` ` +
-      `fails outright — which is the loud failure this pin exists to produce, not a bug in it.`
+    `IntemptReactNative.podspec takes intempt-swift from SPM at exactVersion ${swiftVersion}, ` +
+      `but github.com/intempt/intempt-swift has no tag v${swiftVersion}. A consumer's ` +
+      `\`pod install\` cannot resolve it.`
   );
-} else {
-  const tarball = await bytes(
-    `https://codeload.github.com/intempt/intempt-swift/tar.gz/refs/tags/v${resolvedPod}`
+} else if (!archiveContains(swiftTarball, 'tgz', REQUIRED_SYMBOL)) {
+  problems.push(
+    `intempt-swift v${swiftVersion} (the SPM tag a consumer resolves) contains no ` +
+      `\`${REQUIRED_SYMBOL}\`. That release cannot compile ios/IntemptReactNative.swift.`
   );
-  if (!tarball) {
-    problems.push(`could not download intempt-swift source for tag v${resolvedPod}`);
-  } else if (!archiveContains(tarball, 'tgz', REQUIRED_SYMBOL)) {
-    problems.push(
-      `Intempt '${podRequirement}' resolves to ${resolvedPod} on CocoaPods trunk, and the ` +
-        `source for v${resolvedPod} contains no \`${REQUIRED_SYMBOL}\`. That is the release a ` +
-        `consumer builds against, and it cannot compile ios/IntemptReactNative.swift.`
-    );
-  }
 }
 
 // ---- Android ------------------------------------------------------------------------------
@@ -194,7 +154,7 @@ if (!mavenVersions.includes(androidVersion)) {
 if (problems.length) die(problems);
 
 console.log(
-  `native pins OK — Intempt '${podRequirement}' resolves to ${resolvedPod} and its source ` +
-    `carries ${REQUIRED_SYMBOL}; intempt-android ${androidVersion} is published and its sources ` +
-    `carry ${REQUIRED_SYMBOL}.`
+  `native pins OK — intempt-swift v${swiftVersion} is a published SPM tag whose source carries ` +
+    `${REQUIRED_SYMBOL}; intempt-android ${androidVersion} is published and its sources carry ` +
+    `${REQUIRED_SYMBOL}.`
 );

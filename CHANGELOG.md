@@ -2,12 +2,17 @@
 
 ## 1.0.0 — unreleased
 
-**BREAKING.** Pins intempt-android 9.0.1 and intempt-swift (CocoaPods `Intempt`) 1.0.1, which accept
-the short source token only. Both natives are unreleased at the time of writing; verified against
-local native builds. `npm run check:native-pins` must be green before a release is tagged.
+**BREAKING.** Pins intempt-android 9.0.1 and intempt-swift 1.0.1 (Swift Package Manager, product
+`Intempt`, tag `v1.0.1`), which accept the short source token only. intempt-swift 1.0.1 is tagged on
+GitHub; intempt-android 9.0.1 must be on Maven Central. `npm run check:native-pins` must be green
+before a release is tagged.
 
 ### Changed
 
+- **iOS takes intempt-swift from Swift Package Manager.** `IntemptReactNative.podspec` declares it
+  with React Native's `spm_dependency` at exact `1.0.1`, because CocoaPods trunk stopped accepting
+  new podspecs on 2026-12-02 and can never serve this release. `import Intempt` and the module name
+  are unchanged.
 - **`init({ token })` replaces `init({ apiKey, orgId, projectId, sourceId })`.** `token` is the
   24-character source token created with the source. The apiKey path is removed, as in the native
   SDKs. Requests carry `Authorization: Source <token>` and the app's package name / bundle id as

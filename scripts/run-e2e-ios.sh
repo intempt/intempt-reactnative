@@ -64,15 +64,15 @@ npm install --no-audit --no-fund
 echo "==> expo prebuild (generates the native iOS project)"
 npx expo prebuild --platform ios --clean --no-install
 
-# No Podfile override. The Intempt pod resolves from CocoaPods trunk through the
-# packed podspec's own `s.dependency 'Intempt', '0.2.0'`, which is what a consumer
-# resolves too.
+# No Podfile override. The packed podspec attaches intempt-swift v1.0.1 through React
+# Native's spm_dependency helper (react_native_post_install), which resolves the same SPM
+# tag a consumer resolves. CocoaPods trunk is read-only, so the podspec no longer declares
+# an Intempt pod.
 #
-# This block used to append `:git => ..., :branch => 'feature/experiences-flags'`,
-# because trunk served only 0.1.0 and that release predates FlagContext, variation
-# and allFlags — a plain `pod install` then failed with "cannot find 'FlagContext'
-# in scope" at IntemptReactNative.swift:456 and :483. intempt-swift published 0.2.0
-# on 2026-08-31, so the override is gone and this run measures the real artifact.
+# This block used to append `:git => ..., :branch => 'feature/experiences-flags'` when the
+# released SDK predated FlagContext/variation/allFlags; a plain `pod install` then failed
+# with "cannot find 'FlagContext' in scope". That override is gone and this run measures the
+# real published release.
 ( cd ios && pod install )
 
 echo "==> preparing a simulator"
