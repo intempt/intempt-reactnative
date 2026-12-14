@@ -24,10 +24,7 @@ export interface Spec extends TurboModule {
   // Lifecycle
   initialize(
     instanceName: string,
-    apiKey: string,
-    orgId: string,
-    projectId: string,
-    sourceId: string,
+    token: string,
     useIpAddressForGeolocation: boolean | null
   ): Promise<void>;
 

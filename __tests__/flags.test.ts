@@ -19,10 +19,7 @@ const SERVED: Record<string, unknown> = {
 async function sdk() {
   __resetInstanceRegistryForTests();
   const instance = await init({
-    apiKey: 'prefix.secret',
-    orgId: 'org-1',
-    projectId: 'proj-1',
-    sourceId: 'src-1',
+    token: '0123456789abcdefghjkmnpq',
   });
   nativeCalls.length = 0;
   return instance;

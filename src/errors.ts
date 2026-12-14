@@ -13,8 +13,8 @@
  * introduced by the bridge and have no native equivalent.
  */
 export enum IntemptErrorCode {
-  /** API key is not `prefix.secret`. */
-  MalformedApiKey = 'malformed_api_key',
+  /** Source token is not 24 lowercase Crockford base32 characters. */
+  MalformedSourceToken = 'malformed_source_token',
   /** A required identifier was blank. */
   MissingConfiguration = 'missing_configuration',
   /** A property value could not be represented. */

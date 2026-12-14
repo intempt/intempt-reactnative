@@ -24,7 +24,6 @@ import com.intempt.core.IntemptInstance
 import com.intempt.core.types.AutocaptureOptions
 import com.intempt.core.types.AutomaticEventsOptions
 import com.intempt.core.types.ConsentAction
-import com.intempt.core.types.IntemptCredentials
 import com.intempt.core.types.IntemptRuntimeOptions
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -113,45 +112,23 @@ class IntemptReactNativeModule(
     @ReactMethod
     fun initialize(
         instanceName: String,
-        apiKey: String,
-        orgId: String,
-        projectId: String,
-        sourceId: String,
+        token: String,
         useIpAddressForGeolocation: Boolean?,
         promise: Promise,
     ) {
         try {
-            val credentials = IntemptCredentials(apiKey, orgId, projectId, sourceId)
-            val problems = credentials.problems()
-            if (problems.isNotEmpty()) {
-                // problems() names the actual failure. The blanks are already
-                // rejected in JS, so the branch that survives to here is almost
-                // always a malformed apiKey ("<id>.<secret>"), which a message
-                // about non-blank fields actively misdirects.
-                promise.reject("missing_configuration", problems.joinToString("; "))
-                return
-            }
-            // The three-argument overload creates a NAMED instance. The asset file
-            // (assets/intempt-config.json) is still supported by the SDK for apps
-            // that prefer it, but is no longer the only path — which is what made
-            // the SDK wrappable at all.
-            //
-            // It returns null on every failure path in Intempt.start(): a blank
-            // instance name, a graph that failed to construct, or a lost init
-            // race. Resolving regardless would hand JS a registry entry whose
-            // every later call rejects `not_initialized` — the same lie as the
-            // unconditional `true` this module used to return.
-            // An RN app has no asset file to edit, so the four-argument overload is the only way
-            // this option can reach the SDK at all. Passed explicitly rather than left to the asset
-            // file: the value JS supplied is the one the developer chose.
-            // Null when JS did not supply it, so assets/intempt-config.json stays
-            // authoritative. Passing a value here overrides the file.
+            // Null when JS did not supply it, so assets/intempt-config.json stays authoritative;
+            // a value here overrides the file.
             val options = IntemptRuntimeOptions(useIpAddressForGeolocation = useIpAddressForGeolocation)
-            if (Intempt.initialize(reactContext, credentials, instanceName, options) == null) {
+            // Intempt.initialize returns null on every failure path: a token that is not a short
+            // source token, a blank instance name, or a lost init race. Resolving regardless would
+            // hand JS a registry entry whose every later call rejects `not_initialized`.
+            if (Intempt.initialize(reactContext, token, instanceName, options) == null) {
                 promise.reject(
-                    "missing_configuration",
+                    "malformed_source_token",
                     "Intempt.init could not create instance '$instanceName'. " +
-                        "The instance name must be non-blank.",
+                        "Intempt.initialize returns null for a token that is not a 24-character source token, " +
+                        "a blank instance name, or another initialize call that won the race.",
                 )
                 return
             }

@@ -10,10 +10,7 @@ import type { FlagError } from '../src/index';
 
 async function sdk(instanceName?: string) {
   const instance = await init({
-    apiKey: 'prefix.secret',
-    orgId: 'org-1',
-    projectId: 'proj-1',
-    sourceId: 'src-1',
+    token: '0123456789abcdefghjkmnpq',
     ...(instanceName ? { instanceName } : {}),
   });
   nativeCalls.length = 0;

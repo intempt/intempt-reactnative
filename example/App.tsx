@@ -35,10 +35,7 @@ import { ConsentAction, IntemptError, init } from 'intempt-react-native';
 import type { IntemptInstance } from 'intempt-react-native';
 
 const CONFIG = {
-  apiKey: process.env.EXPO_PUBLIC_INTEMPT_API_KEY ?? '',
-  orgId: process.env.EXPO_PUBLIC_INTEMPT_ORG_ID ?? '',
-  projectId: process.env.EXPO_PUBLIC_INTEMPT_PROJECT_ID ?? '',
-  sourceId: process.env.EXPO_PUBLIC_INTEMPT_SOURCE_ID ?? '',
+  token: process.env.EXPO_PUBLIC_INTEMPT_SOURCE_TOKEN ?? '',
 };
 
 const E2E_MODE = process.env.EXPO_PUBLIC_INTEMPT_E2E === '1';
@@ -81,7 +78,7 @@ export default function App(): React.JSX.Element {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      if (!CONFIG.apiKey) {
+      if (!CONFIG.token) {
         setStatus('no credentials — set EXPO_PUBLIC_INTEMPT_* and rebuild');
         if (E2E_MODE) await writeResults([], 'SKIP');
         return;

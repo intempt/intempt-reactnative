@@ -5,9 +5,9 @@ on:
     branches: [main]
   pull_request:
 
-# NO NATIVE JOB BUILDS AGAINST A BRANCH. Both SDKs have published the flag surface —
-# Intempt 0.2.0 on CocoaPods trunk and com.intempt.sdk:intempt-android:3.1.0 on Maven
-# Central — so every job below resolves the same artifacts a consumer resolves.
+# NO NATIVE JOB BUILDS AGAINST A BRANCH. Every job below resolves the artifacts a consumer
+# resolves: intempt-swift v1.0.1 from its git tag (via the Podfile line added below), and
+# intempt-android from Maven Central at the version android/build.gradle pins.
 #
 # The two INTEMPT_*_REF variables that used to live here pointed every native job at
 # `feature/experiences-flags` of the two SDKs. Four jobs went green that way while the
@@ -40,9 +40,9 @@ jobs:
         env:
           GUARD_SRC: src
 
-  # The gate that catches a pin a consumer cannot use. GREEN as of 2026-08-31, when both
-  # SDKs published the flag surface; it was red by design before that, which is what the
-  # pin move to Intempt 0.2.0 / intempt-android 3.1.0 answered.
+  # The gate that catches a pin a consumer cannot use. It was red by design before both SDKs
+  # published the flag surface, and turns green only when the pinned intempt-swift git tag and
+  # intempt-android artifact both exist and carry the symbol.
   #
   # It exists because four native jobs once went green against `feature/experiences-flags`
   # of the two SDKs — a pod from a git branch, and an Android artifact republished into
@@ -229,14 +229,12 @@ jobs:
         run: |
           npm install
           npm install ../intempt-react-native
+      - name: Add the git-sourced Intempt pod
+        working-directory: HostApp/ios
+        run: python3 ../../intempt-react-native/scripts/add-intempt-pod.py Podfile
       - name: Install pods
         working-directory: HostApp/ios
-        run: |
-          # No Podfile override. Intempt 0.2.0 is on CocoaPods trunk, so the podspec's own
-          # `s.dependency 'Intempt', '0.2.0'` resolves exactly the way a customer's does —
-          # which is the point of this job. An override here is what let four native jobs
-          # pass against a release no consumer could obtain.
-          pod install
+        run: pod install
       - name: Compile
         working-directory: HostApp/ios
         run: |
@@ -356,8 +354,5 @@ jobs:
           # EXPO_PUBLIC_ prefix: Expo inlines these at build time, which is how
           # they reach a release bundle at all.
           EXPO_PUBLIC_INTEMPT_E2E: '1'
-          EXPO_PUBLIC_INTEMPT_API_KEY: ${{ secrets.INTEMPT_API_KEY }}
-          EXPO_PUBLIC_INTEMPT_ORG_ID: ${{ secrets.INTEMPT_ORG_ID }}
-          EXPO_PUBLIC_INTEMPT_PROJECT_ID: ${{ secrets.INTEMPT_PROJECT_ID }}
-          EXPO_PUBLIC_INTEMPT_SOURCE_ID: ${{ secrets.INTEMPT_SOURCE_ID }}
+          EXPO_PUBLIC_INTEMPT_SOURCE_TOKEN: ${{ secrets.INTEMPT_SOURCE_TOKEN }}
         run: ./scripts/run-e2e-ios.sh "$RUNNER_TEMP/e2e"

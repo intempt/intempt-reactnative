@@ -26,10 +26,7 @@ function importSdkWithNullNativeModule(): typeof import('../src/index') {
 }
 
 const CONFIG = {
-  apiKey: 'prefix.secret',
-  orgId: 'org',
-  projectId: 'project',
-  sourceId: 'source',
+  token: '0123456789abcdefghjkmnpq',
 };
 
 describe('a platform with no native module', () => {
@@ -88,10 +85,10 @@ describe('a platform with no native module', () => {
   });
 
   it('argument validation still runs before the platform check', async () => {
-    // A blank sourceId must be reported as MissingConfiguration everywhere —
+    // A blank token must be reported as MissingConfiguration everywhere —
     // the platform stand-in must not shadow real caller mistakes.
     const sdk = importSdkWithNullNativeModule();
-    await expect(sdk.init({ ...CONFIG, sourceId: ' ' })).rejects.toMatchObject({
+    await expect(sdk.init({ ...CONFIG, token: ' ' })).rejects.toMatchObject({
       code: IntemptErrorCode.MissingConfiguration,
     });
   });

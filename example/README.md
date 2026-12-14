@@ -24,10 +24,7 @@ pack-and-reinstall step.
 Credentials come from the environment, inlined by Expo at build time:
 
 ```sh
-export EXPO_PUBLIC_INTEMPT_API_KEY=yourPrefix.yourSecret
-export EXPO_PUBLIC_INTEMPT_ORG_ID=your-org
-export EXPO_PUBLIC_INTEMPT_PROJECT_ID=your-project
-export EXPO_PUBLIC_INTEMPT_SOURCE_ID=your-source
+export EXPO_PUBLIC_INTEMPT_SOURCE_TOKEN=your-24-character-source-token
 ```
 
 Without them the app starts and says so rather than crashing.
