@@ -15,7 +15,7 @@ SWIFT = r"""
 
 final class C113RequestLog: URLProtocol, @unchecked Sendable {
   private static let lock = NSLock()
-  private var task: URLSessionDataTask?
+  private var c113Task: URLSessionDataTask?
 
   override class func canInit(with request: URLRequest) -> Bool {
     request.url?.host == "api.intempt.com"
@@ -32,7 +32,7 @@ final class C113RequestLog: URLProtocol, @unchecked Sendable {
     let sent = outgoing
     // An ephemeral session ignores registered protocols, so this does not recurse.
     let session = URLSession(configuration: .ephemeral)
-    task = session.dataTask(with: sent) { data, response, error in
+    c113Task = session.dataTask(with: sent) { data, response, error in
       Self.note(sent, (response as? HTTPURLResponse)?.statusCode ?? -1)
       if let error {
         self.client?.urlProtocol(self, didFailWithError: error)
@@ -44,11 +44,11 @@ final class C113RequestLog: URLProtocol, @unchecked Sendable {
       if let data { self.client?.urlProtocol(self, didLoad: data) }
       self.client?.urlProtocolDidFinishLoading(self)
     }
-    task?.resume()
+    c113Task?.resume()
     session.finishTasksAndInvalidate()
   }
 
-  override func stopLoading() { task?.cancel() }
+  override func stopLoading() { c113Task?.cancel() }
 
   private static func drain(_ stream: InputStream) -> Data {
     var data = Data()
