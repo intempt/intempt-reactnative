@@ -276,7 +276,7 @@ async function runProbe(
   // The script reads the HTTP status from the app's request log; consent() only says "queued".
   await check('c113 consent is sent', async () => {
     const ok = await sdk.consent(ConsentAction.Accept, Math.floor(Date.now() / 1000) + 86400, {
-      category: 'c113-ios',
+      category: 'general',
     });
     if (!ok) throw new Error('consent() returned false');
     await sdk.flush();
@@ -333,7 +333,7 @@ async function runProbe(
   await check('consent transmits even when opted out', async () => {
     await sdk.optOut();
     const ok = await sdk.consent(ConsentAction.Reject, Math.floor(Date.now() / 1000) + 86400, {
-      category: 'rn-e2e',
+      category: 'general',
     });
     await sdk.optIn();
     if (!ok) throw new Error('consent() returned false while opted out');
