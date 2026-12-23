@@ -23,8 +23,7 @@
 # which is what Android's :sample and intempt-swift's IntemptDemo already are.
 #
 # Credentials come from EXPO_PUBLIC_INTEMPT_* in the environment. Absent, the
-# app writes a SKIP result and this exits 0, so a fork without secrets still
-# gets a green suite — matching intempt-swift's live contract tests.
+# app writes a SKIP result and this fails: a skipped run would read as a pass.
 #
 # Usage: scripts/run-e2e-ios.sh [workdir]
 
@@ -63,6 +62,8 @@ npm install --no-audit --no-fund
 
 echo "==> expo prebuild (generates the native iOS project)"
 npx expo prebuild --platform ios --clean --no-install
+
+python3 "$PKG/scripts/c113-request-log.py" ios
 
 # CocoaPods trunk is read-only, so the app's Podfile names the intempt-swift git tag (derived
 # from the podspec pin by the shared helper). This resolves the same release a consumer resolves.
@@ -124,9 +125,21 @@ echo "====================================================="
 [ -n "$RESULTS" ] || { echo "the app never wrote $RESULTS_FILE" >&2; exit 1; }
 
 if echo "$RESULTS" | grep -q 'E2E|SKIP|credentials'; then
-  echo "SKIPPED — no credentials in the environment"
-  exit 0
+  echo "no credentials in the environment: a skipped run proves nothing" >&2
+  exit 1
 fi
+
+echo "==> requests the app sent"
+HTTP_LOG="$CONTAINER/Documents/c113-http.txt"
+[ -f "$HTTP_LOG" ] || { echo "no request was recorded" >&2; exit 1; }
+sed 's/^/  /' "$HTTP_LOG"
+if grep -vq "|appId=$BUNDLE_ID|auth=Source:24\$" "$HTTP_LOG"; then
+  echo "a request lacks the app id header or the short source token" >&2
+  exit 1
+fi
+for path in /v1/track /v1/consents/data /v1/choose /v1/expose; do
+  grep -q "^C113|HTTP|$path|status=2" "$HTTP_LOG" || { echo "no accepted request to $path" >&2; exit 1; }
+done
 
 DONE_LINE="$(echo "$RESULTS" | grep -oE 'E2E\|DONE\|[0-9]+\|[0-9]+' | tail -1 || true)"
 [ -n "$DONE_LINE" ] || { echo "no DONE marker in the results" >&2; exit 1; }

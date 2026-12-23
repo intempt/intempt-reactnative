@@ -241,6 +241,48 @@ async function runProbe(
     return `profile=${profileId.slice(0, 12)}`;
   });
 
+  await check('c113 event reaches the server', async () => {
+    const event = `c113_ios_rn_${stamp}`;
+    const profileId = await sdk.getProfileId();
+    if (!(await sdk.track(event, { run: stamp }))) throw new Error('track() returned false');
+    const delivered = await sdk.flush();
+    if (delivered < 1) throw new Error(`delivered ${delivered}`);
+    return `event=${event} profileId=${profileId} delivered=${delivered}`;
+  });
+
+  await check('c113 flag read: ON flag', async () => {
+    const d = await sdk.variationDetail<boolean>('c113_ios_on_my0bt4i2', undefined, false);
+    const seen = `value=${String(d.value)} reason=${d.reason} error=${d.errorCode ?? 'none'}`;
+    if (d.value !== true || d.errorCode !== undefined) throw new Error(seen);
+    return seen;
+  });
+
+  await check('c113 flag read: unknown key', async () => {
+    const d = await sdk.variationDetail(`c113_ios_unknown_${stamp}`, undefined, 'c113-default');
+    const seen = `value=${d.value} reason=${d.reason} error=${d.errorCode ?? 'none'}`;
+    if (d.value !== 'c113-default' || d.errorCode !== 'FLAG_NOT_FOUND') throw new Error(seen);
+    return seen;
+  });
+
+  await check('c113 choose', async () => {
+    const name = 'c113_ios_choose_my0bt4i2';
+    const choices = await sdk.choose(undefined, { names: [name] });
+    const body = choices[0]?.body as { c113?: string } | undefined;
+    const seen = `count=${choices.length} name=${choices[0]?.name} body=${JSON.stringify(body)}`;
+    if (choices.length !== 1 || choices[0]?.name !== name || body?.c113 !== 'ios') throw new Error(seen);
+    return seen;
+  });
+
+  // The script reads the HTTP status from the app's request log; consent() only says "queued".
+  await check('c113 consent is sent', async () => {
+    const ok = await sdk.consent(ConsentAction.Accept, Math.floor(Date.now() / 1000) + 86400, {
+      category: 'c113-ios',
+    });
+    if (!ok) throw new Error('consent() returned false');
+    await sdk.flush();
+    return `queued and flushed, profileId=${await sdk.getProfileId()}`;
+  });
+
   await check('typed values survive the bridge', async () => {
     // Numbers and booleans must stay numbers and booleans. Only observable end
     // to end — a JS test sees what the bridge was handed, not what native
@@ -313,6 +355,9 @@ async function runProbe(
     if ((await sdk.getProfileId()) === before) throw new Error('profileId unchanged');
     return 'rotated';
   });
+
+  // Exposures leave on a 1 s timer; the results file ends the run.
+  await new Promise((resolve) => setTimeout(resolve, 5000));
 
   const passed = out.filter((l) => l.ok).length;
   setStatus(`e2e ${passed}/${out.length}`);
