@@ -19,7 +19,8 @@ apply plugin: 'com.facebook.react'
 
 android {
   namespace 'com.intempt.reactnative'
-  compileSdk 35
+  // The app's own level when it is higher: a newer React Native brings libraries that need more than 35.
+  compileSdk Math.max(35, (rootProject.ext.has('compileSdkVersion') ? rootProject.ext.get('compileSdkVersion') : 35) as int)
 
   defaultConfig {
     // React Native 0.81's floor is 24. intempt-android 3.0 sets 23, so the

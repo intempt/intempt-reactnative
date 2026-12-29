@@ -18,6 +18,8 @@ release is tagged.
   SDKs. Requests carry `Authorization: Source <token>` and the app's package name / bundle id as
   `X-Intempt-App-Id`; add that identifier to the source's allowed apps.
 - `IntemptErrorCode.MalformedApiKey` is now `MalformedSourceToken` (`malformed_source_token`).
+- **Android compiles against your app's `compileSdkVersion`** when it is higher than 35. A new app on a
+  React Native that needs Android 36 or higher failed to build at `checkReleaseAarMetadata`.
 - The native bridge `initialize` now takes `(instanceName, token, useIpAddressForGeolocation)`
   instead of the apiKey/orgId/projectId/sourceId arguments.
 
